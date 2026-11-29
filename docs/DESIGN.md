@@ -69,7 +69,7 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 - Messages uses the system large navigation title, a New Message toolbar action, and system search. Inset inbox cards have a disclosure chevron and crimson unread badges. Conversation threads use light incoming bubbles and crimson outgoing bubbles.
 - New Message uses an inline system title, Cancel, and system search. Search matches doctor names and specialties. Selecting a doctor opens a conversation with their linked account.
 - Profile combines the patient's identity and editable portrait in a full-width header. Account settings share one glass panel. Photo editing and password settings use crimson focal panels, and notification preferences use a glass settings card.
-- Help Center displays three bundled FAQ topics in expandable reading panels, including offline.
+- Help Center groups bundled English FAQs into expandable sections by patient task. The answers are available offline.
 - Sign In and Sign Up pair a centered Hospitaly icon and the dashboard’s full-width crimson header with an overlapping glass form. The footer switches between forms. Sign Up keeps field labels visible while typing, and confirmed registration returns to Sign In with the email and password filled in.
 
 ## Main navigation
