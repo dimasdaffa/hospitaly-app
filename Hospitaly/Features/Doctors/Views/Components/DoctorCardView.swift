@@ -11,101 +11,114 @@ struct DoctorCardView: View {
     let doctor: Doctor
     let isFavorite: Bool
     var isSavingFavorite = false
+    var isFavoriteDisabled = false
     let onFavorite: () -> Void
-    let onOpenDoctor: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 8) {
-                DoctorAvatarView(doctor: doctor)
+        NavigationLink(value: DoctorRoute.detail(doctor)) {
+            cardContent
+                .padding(14)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            favoriteButton.padding(14)
+        }
+        .hospitalyPanel()
+    }
 
-                VStack(alignment: .leading, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(doctor.name)
-                            .font(.headline.bold())
-                            .foregroundStyle(Color.themeText)
+    private var cardContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                DoctorAvatarView(doctor: doctor, size: 72, height: 80, showsAvailability: false)
 
-                        Text(doctor.specialty)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.themeSecondaryText)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(doctor.name)
+                        .font(.headline)
+                        .foregroundStyle(Color.themeText)
 
+                    Text(doctor.specialty)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.themeCrimsonInk)
+
+                    if !doctor.hospital.isEmpty {
                         Label(doctor.hospital, systemImage: "mappin")
                             .font(.caption)
-                            .foregroundStyle(Color.themeMutedText)
+                            .foregroundStyle(Color.themeSecondaryText)
                     }
-                    .padding(.trailing, 40)
-
-                    DoctorCardMetricsView(doctor: doctor)
                 }
-                .padding(.top, 4)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 104, alignment: .topLeading)
-            .overlay(alignment: .topTrailing) {
-                Button(action: onFavorite) {
-                    Group {
-                        if isSavingFavorite {
-                            ProgressView()
-                                .controlSize(.small)
-                        } else {
-                            Image(systemName: isFavorite ? "heart.fill" : "heart")
-                                .font(.system(size: 17, weight: .medium))
-                                .foregroundStyle(isFavorite ? Color.themePrimary : Color.themeMutedText)
-                        }
-                    }
-                    .frame(width: 40, height: 42)
-                    .background(Color.themeSubtleSurface, in: Circle())
-                }
-                .buttonStyle(.plain)
-                .disabled(isSavingFavorite)
-                .padding(.top, 4)
-            }
+            .padding(.trailing, 56)
 
-            Rectangle()
-                .fill(Color.themeDivider)
-                .frame(height: 1)
+            DoctorCardMetricsView(doctor: doctor)
 
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(doctor.isAvailable ? "NEXT AVAILABLE" : "AVAILABILITY")
-                        .font(.system(size: 10, weight: .semibold))
-                        .tracking(0.5)
-                        .foregroundStyle(Color.themeSecondaryText)
+            Divider()
 
-                    Text(doctor.nextAvailable ?? (doctor.usesDemoSchedule ? "Full Today" : "No upcoming slots"))
-                        .font(.subheadline.bold())
-                        .foregroundStyle(Color.themeText)
-                }
-
-                Spacer(minLength: 0)
-
-                Button(action: onOpenDoctor) {
-                    Text(doctor.isAvailable ? "Book" : "Details")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(doctor.isAvailable ? Color.themeSurface : Color.themeSecondaryText)
-                        .frame(minWidth: doctor.isAvailable ? 83 : 95, minHeight: 40)
-                        .background(doctor.isAvailable ? Color.themePrimary : Color.themeSubtleSurface, in: Capsule())
-                        .shadow(color: doctor.isAvailable ? Color.themePrimary.opacity(0.25) : .clear, radius: 4, y: 3)
-                }
-                .buttonStyle(.plain)
-            }
+            availabilityRow
         }
-        .padding(16)
-        .background(Color.themeSurface, in: .rect(cornerRadius: 18))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18)
-                .strokeBorder(Color.themeCardBorder, lineWidth: 1)
+    }
+
+    private var favoriteButton: some View {
+        Button(action: onFavorite) {
+            Group {
+                if isSavingFavorite {
+                    LoadingStateView()
+                } else {
+                    Label(
+                        isFavorite ? "Remove Favorite" : "Add Favorite",
+                        systemImage: isFavorite ? "heart.fill" : "heart"
+                    )
+                    .labelStyle(.iconOnly)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(isFavorite ? Color.themeCrimsonInk : Color.themeSecondaryText)
+                }
+            }
+            .frame(width: 44, height: 44)
+            .background(Color.themeGlassRose.opacity(0.60), in: Circle())
         }
-        .shadow(color: Color.themeCardShadow, radius: 2, y: 1)
+        .buttonStyle(.plain)
+        .disabled(isSavingFavorite || isFavoriteDisabled)
+    }
+
+    private var availabilityRow: some View {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 3) {
+                Label(
+                    doctor.isAvailable ? "Next available" : "Availability",
+                    systemImage: doctor.isAvailable ? "calendar.badge.clock" : "calendar"
+                )
+                .font(.caption)
+                .foregroundStyle(Color.themeCrimsonInk)
+
+                Text(doctor.nextAvailable ?? (doctor.usesDemoSchedule ? "Full Today" : "No upcoming slots"))
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.themeText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.themeSecondaryText)
+        }
     }
 }
 
 #Preview {
-    VStack(spacing: 16) {
-        ForEach(Doctor.samples) { doctor in
-            DoctorCardView(doctor: doctor, isFavorite: false, onFavorite: {}, onOpenDoctor: {})
+    NavigationStack {
+        ScrollView {
+            VStack(spacing: 16) {
+                ForEach(Doctor.samples) { doctor in
+                    DoctorCardView(doctor: doctor, isFavorite: false, onFavorite: {})
+                }
+            }
+            .padding()
+        }
+        .background(Theme.roseCanvas)
+        .navigationDestination(for: DoctorRoute.self) { route in
+            if case .detail(let doctor) = route {
+                Text(doctor.name)
+            }
         }
     }
-    .padding()
-    .background(Color.themeCanvas)
 }

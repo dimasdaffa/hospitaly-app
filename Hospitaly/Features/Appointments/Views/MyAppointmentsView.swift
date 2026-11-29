@@ -14,17 +14,21 @@ struct MyAppointmentsView: View {
 
     @State private var viewModel: AppointmentsViewModel
     @State private var showsHistory = false
+    @State private var pendingAppointmentID: UUID?
+    @State private var showsMissingAppointment = false
     @State private var change: AppointmentPresentation?
 
     init(
         appointments: [Appointment],
         loadAppointments: (@MainActor () async throws -> [Appointment])? = nil,
         management: AppointmentManagement? = nil,
-        presenting: AppointmentPresentation? = nil
+        presenting: AppointmentPresentation? = nil,
+        opening appointmentID: UUID? = nil
     ) {
         self.loadAppointments = loadAppointments
         self.management = management
         _change = State(initialValue: presenting)
+        _pendingAppointmentID = State(initialValue: appointmentID)
         _viewModel = State(initialValue: AppointmentsViewModel(
             appointments: appointments, loadsFromAPI: loadAppointments != nil
         ))
@@ -35,60 +39,48 @@ struct MyAppointmentsView: View {
         let upcoming = appointments.filter(\.isUpcoming).sorted { $0.slot.start < $1.slot.start }
         let history = appointments.filter { !$0.isUpcoming }.sorted { $0.slot.start > $1.slot.start }
         let visibleAppointments = showsHistory ? history : upcoming
+        let nextAppointment = showsHistory ? nil : upcoming.first { $0.slot.start > .now }
 
-        VStack(spacing: 14) {
-            HStack(spacing: 4) {
-                tab("Upcoming", selected: !showsHistory, count: upcoming.count) {
-                    showsHistory = false
-                }
-                tab("History", selected: showsHistory) {
-                    showsHistory = true
-                }
+        VStack(spacing: 18) {
+            Picker("Appointment List", selection: $showsHistory) {
+                Text(upcoming.isEmpty ? "Upcoming" : "Upcoming (\(upcoming.count))")
+                    .tag(false)
+                Text("History").tag(true)
             }
-            .padding(4)
-            .background(Color.themeOutline, in: Capsule())
-            .padding(.horizontal, 16)
+            .pickerStyle(.segmented)
+            .padding(.horizontal, Theme.contentInset)
             .padding(.top, 12)
 
-            if case .failed(let message) = viewModel.phase {
-                ContentUnavailableView {
-                    Label("Couldn’t Load Appointments", systemImage: "exclamationmark.circle")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Retry", action: viewModel.reload)
-                        .buttonStyle(.borderedProminent)
-                }
-            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 14) {
+                    listStatus(isEmpty: visibleAppointments.isEmpty)
 
-            if viewModel.phase == .loading && visibleAppointments.isEmpty {
-                ProgressView("Loading appointments…")
-                    .padding(.vertical, 32)
-            } else if visibleAppointments.isEmpty && viewModel.phase == .loaded {
-                ContentUnavailableView(
-                    showsHistory ? "No appointment history" : "No upcoming appointments",
-                    systemImage: "calendar",
-                    description: showsHistory
-                        ? Text("Past, cancelled, and rejected appointments will appear here.")
-                        : Text("Your upcoming appointments will appear here after you request a visit.")
-                )
-                .foregroundStyle(Color.themeSecondaryText)
-            } else if !visibleAppointments.isEmpty {
-                ScrollView {
-                    LazyVStack(spacing: 14) {
-                        ForEach(visibleAppointments) { appointment in
-                            appointmentCard(appointment)
+                    if let nextAppointment {
+                        appointmentCard(nextAppointment, isFeatured: true)
+
+                        if visibleAppointments.count > 1 {
+                            Text("Other Appointments")
+                                .font(.headline)
+                                .foregroundStyle(Color.themeText)
+                                .padding(.top, 6)
                         }
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 20)
+
+                    ForEach(visibleAppointments.filter { $0.id != nextAppointment?.id }) { appointment in
+                        appointmentCard(appointment)
+                    }
                 }
-                .scrollIndicators(.hidden)
+                .padding(.horizontal, Theme.contentInset)
+                .padding(.bottom, 24)
+            }
+            .scrollIndicators(.hidden)
+            .pullToRefresh(isEnabled: loadAppointments != nil && viewModel.phase != .loading) {
+                if let loadAppointments { await viewModel.refresh(using: loadAppointments) }
             }
         }
-        .frame(maxWidth: 540)
+        .frame(maxWidth: Theme.dashboardWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(Color.themeCanvas.ignoresSafeArea())
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("My Appointments")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -102,6 +94,21 @@ struct MyAppointmentsView: View {
             if let loadAppointments {
                 await viewModel.load(using: loadAppointments)
             }
+        }
+        .onChange(of: viewModel.phase, initial: true) {
+            guard viewModel.phase == .loaded, let id = pendingAppointmentID else { return }
+            pendingAppointmentID = nil
+            if let appointment = viewModel.appointments.first(where: { $0.id == id }) {
+                showsHistory = !appointment.isUpcoming
+                change = .details(appointment)
+            } else {
+                showsMissingAppointment = true
+            }
+        }
+        .alert("Appointment Unavailable", isPresented: $showsMissingAppointment) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("This appointment is no longer in your appointment list.")
         }
         .sheet(item: $change) { change in
             NavigationStack {
@@ -128,13 +135,44 @@ struct MyAppointmentsView: View {
         }
     }
 
-    private func appointmentCard(_ appointment: Appointment) -> AppointmentCardView {
-        let showsActions = canManage(appointment)
-        return AppointmentCardView(
+    @ViewBuilder
+    private func listStatus(isEmpty: Bool) -> some View {
+        switch viewModel.phase {
+        case .loading:
+            LoadingStateView(isEmpty ? "Loading appointments…" : "Refreshing appointments…")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, isEmpty ? 32 : 6)
+        case .failed(let message):
+            if isEmpty {
+                ContentUnavailableView {
+                    Label("Couldn’t Load Appointments", systemImage: "exclamationmark.circle")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Retry", action: viewModel.reload)
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                RefreshFailureView(message: message, onRetry: viewModel.reload)
+            }
+        case .loaded:
+            if isEmpty {
+                ContentUnavailableView(
+                    showsHistory ? "No appointment history" : "No upcoming appointments",
+                    systemImage: "calendar",
+                    description: showsHistory
+                        ? Text("Past, cancelled, and rejected appointments will appear here.")
+                        : Text("Your upcoming appointments will appear here after you request a visit.")
+                )
+            }
+        }
+    }
+
+    private func appointmentCard(_ appointment: Appointment, isFeatured: Bool = false) -> AppointmentCardView {
+        AppointmentCardView(
             appointment: appointment,
             onOpen: { change = .details(appointment) },
-            onReschedule: showsActions ? { change = .reschedule(appointment) } : nil,
-            onCancel: showsActions ? { change = .cancel(appointment) } : nil
+            isFeatured: isFeatured
         )
     }
 
@@ -151,30 +189,6 @@ struct MyAppointmentsView: View {
 
     private func canManage(_ appointment: Appointment) -> Bool {
         management != nil && viewModel.phase == .loaded && appointment.canBeChanged
-    }
-
-    private func tab(
-        _ title: LocalizedStringKey, selected: Bool, count: Int? = nil, action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 7) {
-                Text(title)
-
-                if let count, count > 0 {
-                    Text(count, format: .number)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.themePrimary)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 2)
-                        .background(Color.themePrimary.opacity(0.09), in: Capsule())
-                }
-            }
-            .font(.subheadline.weight(selected ? .semibold : .medium))
-            .foregroundStyle(selected ? Color.themePrimary : Color.themeSecondaryText)
-            .frame(maxWidth: .infinity, minHeight: 42)
-            .background(selected ? Color.themeSurface : .clear, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }
 

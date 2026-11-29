@@ -15,87 +15,92 @@ struct DocumentHistoryView: View {
     let actions: DocumentsActions
 
     var body: some View {
-        Group {
-            switch model.phase {
-            case .loading:
-                ProgressView("Loading history…")
-            case .failed(let message):
-                if model.documents.isEmpty {
-                    ContentUnavailableView {
-                        Label("Couldn’t Load History", systemImage: "exclamationmark.circle")
-                    } description: {
-                        Text(message)
-                    } actions: {
-                        Button("Retry") { loadAttempt += 1 }
-                            .buttonStyle(.borderedProminent)
-                    }
-                } else {
-                    history(loadError: message)
-                }
-            case .loaded:
-                if model.documents.isEmpty {
-                    ContentUnavailableView(
-                        "No Document History", systemImage: "clock.arrow.circlepath",
-                        description: Text("Uploaded and deleted documents will appear here.")
-                    )
-                } else {
-                    history()
-                }
+        let active = model.documents.filter { $0.deletedAt == nil }
+        let deleted = model.documents.filter { $0.deletedAt != nil }
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                status
+                if !active.isEmpty { documentGroup("Active", documents: active) }
+                if !deleted.isEmpty { documentGroup("Deleted", documents: deleted) }
             }
+            .padding(Theme.contentInset)
+            .frame(maxWidth: Theme.dashboardWidth)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.themeDetailCanvas.ignoresSafeArea())
+        .scrollIndicators(.hidden)
+        .pullToRefresh(isEnabled: !model.isLoading && download == nil) {
+            await model.load(using: actions.loadHistory)
+        }
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("Document History")
         .navigationBarTitleDisplayMode(.inline)
         .modifier(PrivateFileExportModifier(file: $download, download: actions.download))
         .task(id: loadAttempt) { await model.load(using: actions.loadHistory) }
-        .refreshable { await model.load(using: actions.loadHistory) }
     }
 
-    private func history(loadError: String? = nil) -> some View {
-        let active = model.documents.filter { $0.deletedAt == nil }
-        let deleted = model.documents.filter { $0.deletedAt != nil }
-
-        return List {
-            if let loadError {
-                Section {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(loadError)
-                            .foregroundStyle(Color.themeSecondaryText)
-                        Spacer()
-                        Button("Retry") { loadAttempt += 1 }
-                            .fontWeight(.semibold)
-                    }
-                    .font(.footnote)
+    @ViewBuilder
+    private var status: some View {
+        if model.isLoading || model.phase == .loading {
+            LoadingStateView(model.documents.isEmpty ? "Loading history…" : "Refreshing history…")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, model.documents.isEmpty ? 32 : 6)
+        } else if case .failed(let message) = model.phase {
+            if model.documents.isEmpty {
+                ContentUnavailableView {
+                    Label("Couldn’t Load History", systemImage: "exclamationmark.circle")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Retry") { loadAttempt += 1 }
+                        .buttonStyle(.borderedProminent)
                 }
+            } else {
+                RefreshFailureView(message: message) { loadAttempt += 1 }
             }
-
-            if !active.isEmpty {
-                Section("Active") {
-                    ForEach(active) { document in
-                        if let file = document.download {
-                            Button {
-                                download = file
-                            } label: {
-                                row(document)
-                                    .contentShape(.rect)
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(download != nil)
-                        } else {
-                            row(document)
-                        }
-                    }
-                }
-            }
-            if !deleted.isEmpty {
-                Section("Deleted") {
-                    ForEach(deleted) { document in row(document) }
-                }
+        } else if model.documents.isEmpty {
+            ContentUnavailableView {
+                Label("No Document History", systemImage: "clock.arrow.circlepath")
+            } description: {
+                Text("Uploaded and deleted documents will appear here.")
+            } actions: {
+                Button("Refresh") { loadAttempt += 1 }
+                    .buttonStyle(.bordered)
             }
         }
-        .listStyle(.insetGrouped)
-        .scrollContentBackground(.hidden)
+    }
+
+    private func documentGroup(_ title: LocalizedStringKey, documents: [PatientDocument]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.title3.bold())
+                .foregroundStyle(Color.themeText)
+
+            VStack(spacing: 0) {
+                ForEach(documents) { document in
+                    if document.id != documents.first?.id {
+                        Rectangle()
+                            .fill(Color.themeDivider)
+                            .frame(height: 1)
+                            .padding(.leading, 64)
+                    }
+
+                    if document.deletedAt == nil, let file = document.download {
+                        Button {
+                            download = file
+                        } label: {
+                            row(document)
+                                .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(download != nil)
+                    } else {
+                        row(document)
+                    }
+                }
+            }
+            .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        }
     }
 
     private func row(_ document: PatientDocument) -> some View {
@@ -118,14 +123,15 @@ struct DocumentHistoryView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             if download?.source == .document(document.id) {
-                ProgressView()
+                LoadingStateView()
             } else if document.download != nil {
                 Image(systemName: "arrow.down.to.line")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Color.themePrimary)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
     }
 
     private func timelineLabel(_ document: PatientDocument) -> String? {

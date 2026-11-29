@@ -11,18 +11,22 @@ struct CarePlanView: View {
     let viewModel: CarePlanViewModel
     let onRetry: () -> Void
     let onMarkTaken: (CarePlanEntry) -> Void
+    var showsLoadingIndicator = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Today’s Care Plan")
-                .font(.headline)
+                .font(.title3.bold())
                 .foregroundStyle(Color.themeText)
+                .accessibilityAddTraits(.isHeader)
 
             switch viewModel.phase {
             case .loading:
-                ProgressView("Loading care plan…")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
+                if showsLoadingIndicator {
+                    LoadingStateView("Loading care plan…")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                }
             case .failed(let message):
                 ContentUnavailableView {
                     Label("Couldn’t Load Care Plan", systemImage: "exclamationmark.circle")
@@ -32,14 +36,17 @@ struct CarePlanView: View {
                     Button("Retry", action: onRetry)
                         .buttonStyle(.borderedProminent)
                 }
-                .background(Color.themeSurface, in: .rect(cornerRadius: 20))
+                .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
             case .loaded(let entries):
+                if let error = viewModel.refreshError {
+                    RefreshFailureView(message: error, isRetrying: viewModel.isLoading, onRetry: onRetry)
+                }
                 if entries.isEmpty {
                     ContentUnavailableView(
                         "No Doses Scheduled Today", systemImage: "pills",
                         description: Text("Medication scheduled for today will appear here.")
                     )
-                    .background(Color.themeSurface, in: .rect(cornerRadius: 20))
+                    .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
                 } else {
                     if let error = viewModel.saveError {
                         Text(error)
@@ -53,9 +60,11 @@ struct CarePlanView: View {
                                 doseCard(entry)
                             }
                         }
-                        .padding(.vertical, 3)
+                        .padding(.vertical, 12)
                     }
+                    .contentMargins(.horizontal, Theme.contentInset, for: .scrollContent)
                     .scrollIndicators(.hidden)
+                    .padding(.horizontal, -Theme.contentInset)
                 }
             }
         }
@@ -65,9 +74,9 @@ struct CarePlanView: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Image(systemName: "pills.fill")
-                    .foregroundStyle(Color.themeRecordsAccent)
+                    .foregroundStyle(Color.themeCrimsonInk)
                     .frame(width: 42, height: 42)
-                    .background(Color.themeRecordsBackground, in: .rect(cornerRadius: 13))
+                    .background(Color.themeGlassRose, in: .rect(cornerRadius: 13))
 
                 Spacer()
 
@@ -103,21 +112,26 @@ struct CarePlanView: View {
                 Button {
                     onMarkTaken(entry)
                 } label: {
-                    Text(viewModel.savingID == entry.id ? "Saving…" : "Mark as Taken")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.themeSecondaryText)
-                        .frame(maxWidth: .infinity, minHeight: 42)
-                        .background(Color.themeSurface, in: .rect(cornerRadius: 12))
-                        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.themeOutline, lineWidth: 1) }
+                    HStack(spacing: 6) {
+                        if viewModel.savingID == entry.id {
+                            LoadingStateView()
+                            Text("Saving…")
+                        } else {
+                            Text("Mark as Taken")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.themeCrimsonInk)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(Color.themeGlassRose, in: .capsule)
                 }
                 .buttonStyle(.plain)
-                .disabled(viewModel.savingID != nil)
+                .disabled(viewModel.savingID != nil || viewModel.isLoading)
             }
         }
         .padding(16)
         .frame(width: 244, alignment: .leading)
-        .background(Color.themeSurface, in: .rect(cornerRadius: 20))
-        .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(Color.themeCardBorder, lineWidth: 1) }
+        .hospitalyPanel()
     }
 }
 
@@ -127,14 +141,14 @@ struct CarePlanView: View {
         onRetry: {},
         onMarkTaken: { _ in }
     )
-    .padding()
-    .background(Color.themeCanvas)
+    .padding(Theme.contentInset)
+    .background(Theme.roseCanvas)
 }
 
 #Preview("Empty Care Plan") {
     CarePlanView(viewModel: CarePlanViewModel(phase: .loaded([])), onRetry: {}, onMarkTaken: { _ in })
         .padding()
-        .background(Color.themeCanvas)
+        .background(Theme.roseCanvas)
 }
 
 #Preview("Care Plan Failed") {
@@ -144,5 +158,5 @@ struct CarePlanView: View {
         onMarkTaken: { _ in }
     )
     .padding()
-    .background(Color.themeCanvas)
+    .background(Theme.roseCanvas)
 }

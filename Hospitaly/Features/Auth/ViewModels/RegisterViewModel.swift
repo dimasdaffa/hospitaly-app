@@ -25,17 +25,18 @@ final class RegisterViewModel {
     private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var cleanEmail: String { email.trimmingCharacters(in: .whitespacesAndNewlines) }
 
-    func register(using request: @MainActor (RegisterRequest) async throws -> String) async -> String? {
+    func register(using request: @MainActor (RegisterRequest) async throws -> String) async -> LoginRequest? {
         guard canRegister, !Task.isCancelled else { return nil }
         isSubmitting = true
         errorMessage = nil
         defer { isSubmitting = false }
 
         do {
-            let registered = try await request(RegisterRequest(name: cleanName, email: cleanEmail, password: password))
+            let submission = RegisterRequest(name: cleanName, email: cleanEmail, password: password)
+            let registeredEmail = try await request(submission)
             password = ""
             confirmation = ""
-            return registered
+            return LoginRequest(email: registeredEmail, password: submission.password)
         } catch APIError.httpStatus(409) {
             errorMessage = "This email is already registered. Sign in with it or use another address."
         } catch where !Task.isCancelled && !(error is CancellationError) {

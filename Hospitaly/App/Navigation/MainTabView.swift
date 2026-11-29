@@ -9,17 +9,20 @@ import Foundation
 import SwiftUI
 
 struct MainTabView: View {
-    private enum ShortcutSheet: String, Identifiable {
-        case menu, healthTracker, records
-        var id: Self { self }
+    private enum HomeRoute: Hashable {
+        case appointments(AppointmentPresentation?, appointmentID: UUID? = nil)
+        case healthTracker, records, documents
     }
 
     @State private var selection: MainTab = .home
     @State private var doctorPath: [DoctorRoute] = []
+    @State private var doctorSearchRequest: DoctorListView.SearchRequest?
     @State private var chatPath: [MessagePeer] = []
     @State private var profilePath: [ProfileView.Route] = []
-    @State private var shortcutSheet: ShortcutSheet?
+    @State private var homePath = NavigationPath()
+    @State private var demoAppointments = Appointment.samples
     @State private var isNotificationsPresented = false
+    @State private var notificationAppointmentID: UUID?
     @State private var notifications = NotificationsViewModel()
     @State private var inbox = InboxViewModel()
 
@@ -43,14 +46,6 @@ struct MainTabView: View {
 
     var body: some View {
         tabs
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                if showsTabBar {
-                    MainTabBar(selection: $selection, hasUnreadMessages: inbox.hasUnread) {
-                        shortcutSheet = .menu
-                    }
-                }
-            }
-            .sheet(item: $shortcutSheet, content: shortcutContent)
             .task(id: profile.id) { await refreshInbox() }
             .task(id: selection) {
                 if selection == .home, let loadNotifications {
@@ -59,40 +54,34 @@ struct MainTabView: View {
             }
     }
 
-    private var showsTabBar: Bool {
-        switch selection {
-        case .doctors: doctorPath.isEmpty
-        case .chat: chatPath.isEmpty
-        case .profile: profilePath.isEmpty
-        default: true
-        }
-    }
-
     private var tabs: some View {
         TabView(selection: $selection) {
             Tab(MainTab.home.title, systemImage: MainTab.home.symbol, value: MainTab.home) {
-                home
-                    .toolbarVisibility(.hidden, for: .tabBar)
+                NavigationStack(path: $homePath) {
+                    home
+                        .toolbarVisibility(.hidden, for: .navigationBar)
+                        .navigationDestination(for: HomeRoute.self, destination: homeDestination)
+                }
             }
 
             Tab(MainTab.doctors.title, systemImage: MainTab.doctors.symbol, value: MainTab.doctors) {
                 DoctorListView(
-                    path: $doctorPath, loadDoctors: loadDoctors, loadDoctorDetails: loadDoctorDetails,
+                    path: $doctorPath, demoAppointments: $demoAppointments,
+                    loadDoctors: loadDoctors, loadDoctorDetails: loadDoctorDetails,
                     setFavorite: setFavorite,
                     loadAppointments: loadAppointments, bookAppointment: bookAppointment,
-                    appointmentManagement: appointmentManagement
+                    appointmentManagement: appointmentManagement,
+                    searchRequest: doctorSearchRequest
                 )
-                .toolbarVisibility(.hidden, for: .tabBar)
             }
 
             Tab(MainTab.chat.title, systemImage: MainTab.chat.symbol, value: MainTab.chat) {
                 chat
-                    .toolbarVisibility(.hidden, for: .tabBar)
             }
+            .badge(inbox.unreadCount)
 
             Tab(MainTab.profile.title, systemImage: MainTab.profile.symbol, value: MainTab.profile) {
                 profileTab
-                    .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
     }
@@ -127,42 +116,29 @@ struct MainTabView: View {
         }
     }
 
-    @ViewBuilder
-    private func shortcutContent(_ sheet: ShortcutSheet) -> some View {
-        switch sheet {
-        case .menu:
-            QuickAccessSheet(
-                onOpenTab: openTab,
-                onOpenAppointments: openAppointmentsFromMenu,
-                onOpenHealthTracker: openHealthTrackerAction,
-                onOpenRecords: openRecordsAction,
-                hasUnreadMessages: inbox.hasUnread
-            )
-        case .healthTracker:
-            if let healthTrackerActions {
-                NavigationStack {
+    private func homeDestination(_ route: HomeRoute) -> some View {
+        Group {
+            switch route {
+            case .appointments(let presentation, let appointmentID):
+                MyAppointmentsView(
+                    appointments: loadAppointments == nil ? demoAppointments : (presentation.map { [$0.appointment] } ?? []),
+                    loadAppointments: loadAppointments, management: appointmentManagement, presenting: presentation, opening: appointmentID
+                )
+            case .healthTracker:
+                if let healthTrackerActions {
                     HealthTrackerView(actions: healthTrackerActions)
                 }
-                .tint(Color.themePrimary)
-            }
-        case .records:
-            if let medicalRecordsActions {
-                NavigationStack {
+            case .records:
+                if let medicalRecordsActions {
                     MedicalRecordsView(actions: medicalRecordsActions, onFollowUp: openFollowUp, onChat: openChatAction)
                 }
-                .tint(Color.themePrimary)
+            case .documents:
+                if let documentsActions {
+                    DocumentsView(actions: documentsActions)
+                }
             }
         }
-    }
-
-    private var openHealthTrackerAction: (@MainActor () -> Void)? {
-        guard healthTrackerActions != nil else { return nil }
-        return { shortcutSheet = .healthTracker }
-    }
-
-    private var openRecordsAction: (@MainActor () -> Void)? {
-        guard medicalRecordsActions != nil else { return nil }
-        return { shortcutSheet = .records }
+        .toolbarVisibility(.visible, for: .navigationBar)
     }
 
     private var home: some View {
@@ -170,21 +146,28 @@ struct MainTabView: View {
 
         return HomeView(
             patientName: profile.name,
-            isActive: selection == .home,
+            isActive: selection == .home && homePath.isEmpty,
             hasUnreadNotifications: notifications.hasUnread,
             loadAppointments: loadAppointments ?? { [] },
-            onBook: { openTab(.doctors) },
+            onBook: { openDoctorSearch("") },
+            onSearchDoctors: openDoctorSearch,
             onSeeAll: { openAppointments() },
             onOpenAppointment: { openAppointments(presenting: $0) },
             onOpenNotifications: canOpenNotifications ? { isNotificationsPresented = true } : nil,
+            shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
-        .sheet(isPresented: $isNotificationsPresented) {
+        .sheet(isPresented: $isNotificationsPresented, onDismiss: openNotificationAppointment) {
             if let loadNotifications, let markNotificationRead {
                 NavigationStack {
                     NotificationsView(
                         viewModel: notifications, loadNotifications: loadNotifications,
-                        markNotificationRead: markNotificationRead
+                        markNotificationRead: markNotificationRead,
+                        onOpenAppointment: { appointmentID in
+                            guard isNotificationsPresented else { return }
+                            notificationAppointmentID = appointmentID
+                            isNotificationsPresented = false
+                        }
                     )
                 }
                 .tint(Color.themePrimary)
@@ -192,34 +175,45 @@ struct MainTabView: View {
         }
     }
 
-    private func openTab(_ tab: MainTab) {
-        if tab == .doctors {
-            doctorPath.removeAll()
+    private var homeShortcuts: [HomeView.Shortcut] {
+        var shortcuts = [
+            HomeView.Shortcut(title: "Appointments", symbol: "calendar.badge.clock", action: { openAppointments() })
+        ]
+        if healthTrackerActions != nil {
+            shortcuts.append(.init(
+                title: "Health Tracker", symbol: "waveform.path.ecg", action: { homePath.append(HomeRoute.healthTracker) }
+            ))
         }
-        if tab == .chat {
-            inbox.query = ""
-            chatPath.removeAll()
+        if medicalRecordsActions != nil {
+            shortcuts.append(.init(
+                title: "Records", symbol: "folder", action: { homePath.append(HomeRoute.records) }
+            ))
         }
-        if tab == .profile { profilePath.removeAll() }
-
-        selection = tab
-        shortcutSheet = nil
+        if documentsActions != nil {
+            shortcuts.append(.init(title: "Documents", symbol: "doc.text", action: { homePath.append(HomeRoute.documents) }))
+        }
+        return shortcuts
     }
 
-    private func openAppointmentsFromMenu() {
-        shortcutSheet = nil
-        openAppointments()
+    private func openDoctorSearch(_ query: String) {
+        doctorPath.removeAll()
+        doctorSearchRequest = DoctorListView.SearchRequest(query: query)
+        selection = .doctors
     }
 
     private func openAppointments(presenting presentation: AppointmentPresentation? = nil) {
-        doctorPath = [.appointments(seed: presentation?.appointment, presenting: presentation)]
-        selection = .doctors
+        homePath.append(HomeRoute.appointments(presentation))
+    }
+
+    private func openNotificationAppointment() {
+        guard let appointmentID = notificationAppointmentID else { return }
+        notificationAppointmentID = nil
+        homePath.append(HomeRoute.appointments(nil, appointmentID: appointmentID))
     }
 
     private func openFollowUp(_ doctor: Doctor) {
         doctorPath = [.detail(doctor)]
         selection = .doctors
-        shortcutSheet = nil
     }
 
     private var openChatAction: ((Doctor) -> Void)? {
@@ -234,7 +228,6 @@ struct MainTabView: View {
         inbox.query = ""
         chatPath = [peer]
         selection = .chat
-        shortcutSheet = nil
     }
 
     private func refreshInbox() async {
@@ -262,4 +255,5 @@ struct MainTabView: View {
         documentsActions: .preview,
         profileSettings: .preview
     )
+    .tint(Color.themePrimary)
 }

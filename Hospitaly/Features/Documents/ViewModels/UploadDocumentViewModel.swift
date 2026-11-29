@@ -35,6 +35,11 @@ final class UploadDocumentViewModel {
         category = original?.category ?? .bpjs
     }
 
+    var hasUnsavedChanges: Bool {
+        file != nil || name != (original?.name ?? "") ||
+            cardNumber != (original?.cardNumber ?? "") || category != (original?.category ?? .bpjs)
+    }
+
     var needsCheck: Bool { pending != nil }
     var isBusy: Bool { isPicking || isSubmitting }
     var inputDisabled: Bool { isBusy || needsCheck || originalIsUnavailable }

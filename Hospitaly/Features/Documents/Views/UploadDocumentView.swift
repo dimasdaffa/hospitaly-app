@@ -10,6 +10,7 @@ import SwiftUI
 struct UploadDocumentView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: UploadDocumentViewModel
+    @State private var confirmsDiscard = false
     @State private var showsFileImporter = false
     @State private var reconciledIDs: Set<UUID>?
 
@@ -42,17 +43,29 @@ struct UploadDocumentView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.themeDetailCanvas.ignoresSafeArea())
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle(model.original == nil ? "Upload Document" : "Edit Document")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    if model.hasUnsavedChanges {
+                        confirmsDiscard = true
+                    } else {
+                        dismiss()
+                    }
+                }
                     .disabled(model.isSubmitting)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { submitBar }
-        .interactiveDismissDisabled(model.isSubmitting)
+        .interactiveDismissDisabled(model.isSubmitting || model.hasUnsavedChanges)
+        .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
+        } message: {
+            Text("Your unsaved document changes will be lost.")
+        }
         .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: UploadDocumentFile.allowedTypes) { result in
             Task { await model.selectFile(result) }
         }
@@ -63,42 +76,41 @@ struct UploadDocumentView: View {
             Button {
                 showsFileImporter = true
             } label: {
-                VStack(spacing: 8) {
-                    if model.isPicking {
-                        ProgressView()
-                            .frame(height: 44)
-                    } else {
-                        Image(systemName: model.file == nil ? "icloud.and.arrow.up.fill" : "checkmark.circle.fill")
-                            .font(.title2.weight(.semibold))
-                            .foregroundStyle(Color.themePrimary)
-                            .frame(width: 48, height: 48)
-                            .background(Color.themePrimary.opacity(0.08), in: Circle())
+                HStack(spacing: 14) {
+                    Group {
+                        if model.isPicking {
+                            LoadingStateView(showsLightBackdrop: true)
+                        } else {
+                            Image(systemName: model.file == nil ? "doc.badge.plus" : "checkmark")
+                                .font(.title3.weight(.semibold))
+                        }
                     }
+                    .frame(width: 48, height: 48)
+                    .background(Color.themeSurface.opacity(0.17), in: .rect(cornerRadius: 16))
 
-                    if let file = model.file {
-                        Text(file.name)
-                            .font(.headline)
-                            .foregroundStyle(Color.themeText)
-                            .lineLimit(2)
-                        Text("\(file.data.count.formatted(.byteCount(style: .file))) · Tap to change")
-                            .font(.caption)
-                            .foregroundStyle(Color.themeSecondaryText)
-                    } else {
-                        Text(filePickerTitle)
-                            .font(.headline)
-                            .foregroundStyle(Color.themeText)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Group {
+                            if let file = model.file {
+                                Text(file.name).lineLimit(2)
+                            } else {
+                                Text(filePickerTitle)
+                            }
+                        }
+                        .font(.title3.bold())
+
                         Text(filePickerDetail)
-                            .font(.caption)
-                            .foregroundStyle(Color.themeSecondaryText)
+                            .font(.footnote)
+                            .foregroundStyle(Color.themeSurface.opacity(0.87))
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Image(systemName: "chevron.right")
+                        .font(.subheadline.weight(.semibold))
                 }
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 154)
-                .padding(12)
-                .background(Color.themePrimary.opacity(0.035), in: .rect(cornerRadius: 20))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 20)
-                        .strokeBorder(Color.themePrimary, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4]))
+                .foregroundStyle(Color.themeSurface)
+                .padding(18)
+                .background {
+                    CrimsonHeaderBackdrop().clipShape(.rect(cornerRadius: Theme.cardRadius))
                 }
                 .contentShape(.rect)
             }
@@ -119,10 +131,13 @@ struct UploadDocumentView: View {
 
     private var filePickerTitle: LocalizedStringKey {
         if model.isPicking { return "Opening File…" }
-        return model.original == nil ? "Tap to Upload" : "Choose Replacement File"
+        return model.original == nil ? "Choose a File" : "Choose Replacement File"
     }
 
     private var filePickerDetail: String {
+        if let file = model.file {
+            return "\(file.data.count.formatted(.byteCount(style: .file))) · Tap to change"
+        }
         if let original = model.original {
             return "Current file · \(original.size.formatted(.byteCount(style: .file)))\nPDF, JPEG, or PNG · up to 5 MiB"
         }
@@ -133,6 +148,10 @@ struct UploadDocumentView: View {
         @Bindable var model = model
 
         return VStack(alignment: .leading, spacing: 15) {
+            Text("Document Details")
+                .font(.title3.bold())
+                .foregroundStyle(Color.themeText)
+
             field("Document Name", placeholder: "e.g. Health Insurance Policy", icon: "doc.text", text: $model.name)
             field(
                 "Card Number / ID Number", placeholder: "Optional", icon: "creditcard",
@@ -146,6 +165,8 @@ struct UploadDocumentView: View {
                     .foregroundStyle(Color.themePrimary)
             }
         }
+        .padding(16)
+        .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 
     private func field(_ title: String, placeholder: String, icon: String, text: Binding<String>) -> some View {
@@ -156,7 +177,7 @@ struct UploadDocumentView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .foregroundStyle(Color.themeMutedText)
+                    .foregroundStyle(Color.themeCrimsonInk)
                     .frame(width: 19)
 
                 TextField(placeholder, text: text)
@@ -164,19 +185,21 @@ struct UploadDocumentView: View {
                     .foregroundStyle(Color.themeText)
             }
             .padding(13)
-            .background(Color.themeSurface, in: .rect(cornerRadius: 14))
-            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.themeOutline) }
+            .background(Color.themeGlassCanvas, in: .rect(cornerRadius: 14))
+            .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(Color.themeGlassRose) }
         }
     }
 
     private var categories: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 12) {
             Text("Document Category")
-                .font(.subheadline.weight(.semibold))
+                .font(.title3.bold())
                 .foregroundStyle(Color.themeText)
 
-            ForEach(DocumentCategory.uploadCategories) { category in
-                categoryButton(category)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 10)], spacing: 10) {
+                ForEach(DocumentCategory.uploadCategories) { category in
+                    categoryButton(category)
+                }
             }
         }
     }
@@ -187,24 +210,30 @@ struct UploadDocumentView: View {
         return Button {
             model.category = category
         } label: {
-            HStack(spacing: 12) {
-                DocumentCategoryIcon(category: category, size: 36)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    DocumentCategoryIcon(category: category, size: 32)
+                    Spacer(minLength: 6)
+                    Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                        .foregroundStyle(selected ? Color.themeCrimsonInk : Color.themeMutedText)
+                }
+
                 Text(category.title)
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.themeText)
-                Spacer(minLength: 8)
-                Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                    .foregroundStyle(selected ? Color.themePrimary : .themeOutline)
+                    .foregroundStyle(selected ? Color.themeCrimsonInk : Color.themeText)
+                    .multilineTextAlignment(.leading)
             }
-            .padding(11)
-            .background(Color.themeSurface, in: .rect(cornerRadius: 14))
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
+            .background(selected ? Color.themeGlassRose : Color.themeSurface, in: .rect(cornerRadius: 18))
             .overlay {
-                RoundedRectangle(cornerRadius: 14)
-                    .strokeBorder(selected ? Color.themePrimary : .themeOutline, lineWidth: selected ? 1.5 : 1)
+                RoundedRectangle(cornerRadius: 18)
+                    .strokeBorder(selected ? Color.themeCrimsonInk : .themeCardBorder, lineWidth: 1)
             }
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var submitBar: some View {
@@ -216,12 +245,15 @@ struct UploadDocumentView: View {
             }
 
             if model.needsCheck {
-                PrimaryActionButton(title: model.isSubmitting ? "Checking…" : "Check Documents", icon: "arrow.clockwise") {
+                PrimaryActionButton(
+                    title: model.isSubmitting ? "Checking…" : "Check Documents",
+                    icon: "arrow.clockwise", isLoading: model.isSubmitting
+                ) {
                     Task { await checkUpload() }
                 }
                 .disabled(model.isBusy)
             } else {
-                PrimaryActionButton(title: submitTitle) {
+                PrimaryActionButton(title: submitTitle, isLoading: model.isSubmitting) {
                     Task { await upload() }
                 }
                 .disabled(!model.canSubmit)
@@ -231,7 +263,7 @@ struct UploadDocumentView: View {
         .padding(.horizontal, 20)
         .padding(.vertical, 11)
         .frame(maxWidth: .infinity)
-        .background(Color.themeSurface, ignoresSafeAreaEdges: .bottom)
+        .hospitalyActionBar()
         .overlay(alignment: .top) { Divider() }
     }
 

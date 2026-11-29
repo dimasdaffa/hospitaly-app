@@ -23,7 +23,7 @@ struct RootView: View {
         Group {
             switch session.phase {
             case .restoring:
-                ProgressView("Restoring session…")
+                LoadingStateView("Restoring session…")
             case .restoreFailed(let message):
                 restoreError(message)
             case .signedOut:
@@ -221,8 +221,7 @@ struct RootView: View {
             },
             saveNotificationSettings: { settings in
                 try await session.withPatientToken { try await notificationService.updateSettings(settings, token: $0) }
-            },
-            loadHelp: session.helpTopics
+            }
         )
     }
 

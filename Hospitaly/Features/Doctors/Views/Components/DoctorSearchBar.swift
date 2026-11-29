@@ -16,7 +16,7 @@ struct DoctorSearchBar: View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(Color.themeMutedText)
+                .foregroundStyle(Color.themeCrimsonInk)
 
             TextField(
                 "Search doctor or specialty...",
@@ -29,6 +29,18 @@ struct DoctorSearchBar: View {
             .autocorrectionDisabled()
             .submitLabel(.search)
 
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Label("Clear Search", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Color.themeSecondaryText)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+            }
+
             Menu {
                 Toggle("Favorites only", isOn: $favoritesOnly)
                 Toggle("Available only", isOn: $availableOnly)
@@ -36,7 +48,7 @@ struct DoctorSearchBar: View {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(Color.themePrimary)
-                    .frame(width: 32, height: 44)
+                    .frame(width: 44, height: 44)
                     .background {
                         if favoritesOnly || availableOnly {
                             Circle()
@@ -48,8 +60,9 @@ struct DoctorSearchBar: View {
         }
         .padding(.leading, 15)
         .padding(.trailing, 10)
-        .frame(minHeight: 46)
-        .background(Color.themeSurface, in: Capsule())
+        .frame(minHeight: Theme.heroOverlap * 2)
+        .hospitalyGlassSurface(in: Capsule())
+        .environment(\.colorScheme, .light)
     }
 }
 
@@ -62,5 +75,5 @@ struct DoctorSearchBar: View {
         availableOnly: $viewModel.availableOnly
     )
     .padding()
-    .background(Color.themeCanvas)
+    .background(Theme.roseCanvas)
 }

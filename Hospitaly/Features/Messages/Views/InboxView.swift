@@ -29,22 +29,32 @@ struct InboxView: View {
         @Bindable var model = model
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
                 content
             }
-            .frame(maxWidth: 540)
-            .padding(.horizontal, 20)
+            .padding(.horizontal, Theme.contentInset)
+            .frame(maxWidth: Theme.dashboardWidth)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
         }
-        .background(Color.themeCanvas.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .pullToRefresh(isEnabled: canPullToRefresh) { await refresh() }
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("Messages")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarTitleDisplayMode(.large)
+        .searchable(
+            text: $model.query, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search doctor or message"
+        )
+        .autocorrectionDisabled()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Button("New Message", systemImage: "square.and.pencil") { showsCompose = true }
+                Button("New Message", systemImage: "square.and.pencil") {
+                    showsCompose = true
+                }
+                .labelStyle(.iconOnly)
             }
         }
-        .searchable(text: $model.query, prompt: "Search doctor or message")
         .sheet(isPresented: $showsCompose, onDismiss: openSelectedPeer) {
             NavigationStack {
                 MessageDoctorPickerView(loadDoctors: loadDoctors, patientID: patientID) { peer in
@@ -62,21 +72,22 @@ struct InboxView: View {
             guard isActive else { return }
             await model.search(using: actions.loadInbox)
         }
-        .refreshable { await refresh() }
     }
 
     @ContentBuilder
     private var content: some View {
         let searching = !model.searchTerm.isEmpty
-        let rows = searching ? model.searchResults : model.conversations
-        let phase = searching && model.resultQuery != model.searchTerm
+        let hasCurrentResults = model.resultQuery == model.searchTerm
+        let rows = searching ? (hasCurrentResults ? model.searchResults : []) : model.conversations
+        let phase = searching && !hasCurrentResults
             ? .loading : (searching ? model.searchPhase : model.phase)
 
         switch phase {
         case .loading:
-            ProgressView(searching ? "Searching…" : "Loading messages…")
+            LoadingStateView(searching ? "Searching…" : "Loading messages…")
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 40)
+                .padding(.vertical, rows.isEmpty ? 40 : 6)
+            if !rows.isEmpty { list(rows) }
         case .failed(let message):
             if rows.isEmpty {
                 ContentUnavailableView {
@@ -88,14 +99,7 @@ struct InboxView: View {
                         .buttonStyle(.borderedProminent)
                 }
             } else {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(Color.themeSecondaryText)
-                    Button("Retry", action: retry)
-                        .font(.footnote.weight(.semibold))
-                }
-                .padding(.vertical, 10)
+                RefreshFailureView(message: message, onRetry: retry)
                 list(rows)
             }
         case .loaded:
@@ -122,17 +126,19 @@ struct InboxView: View {
     }
 
     private func list(_ rows: [Conversation]) -> some View {
-        LazyVStack(spacing: 0) {
+        LazyVStack(spacing: 10) {
             ForEach(rows) { conversation in
                 NavigationLink(value: conversation.peer) {
                     ConversationRow(conversation: conversation, patientID: patientID)
                 }
                 .buttonStyle(.plain)
-
-                Divider()
-                    .padding(.leading, 62)
             }
         }
+    }
+
+    private var canPullToRefresh: Bool {
+        let phase = model.searchTerm.isEmpty ? model.phase : model.searchPhase
+        return isActive && phase != .loading
     }
 
     private func refresh() async {

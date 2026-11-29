@@ -36,26 +36,29 @@ struct HospitalyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            switch launch {
-            case .success(let dependencies):
-                RootView(
-                    session: dependencies.session,
-                    doctorService: dependencies.doctorService,
-                    appointmentService: dependencies.appointmentService,
-                    notificationService: dependencies.notificationService,
-                    carePlanService: dependencies.carePlanService,
-                    healthService: dependencies.healthService,
-                    medicalRecordsService: dependencies.medicalRecordsService,
-                    messageService: dependencies.messageService,
-                    documentService: dependencies.documentService
-                )
-            case .failure(let error):
-                ContentUnavailableView(
-                    "API Configuration Required",
-                    systemImage: "network.slash",
-                    description: Text(error.localizedDescription)
-                )
+            Group {
+                switch launch {
+                case .success(let dependencies):
+                    RootView(
+                        session: dependencies.session,
+                        doctorService: dependencies.doctorService,
+                        appointmentService: dependencies.appointmentService,
+                        notificationService: dependencies.notificationService,
+                        carePlanService: dependencies.carePlanService,
+                        healthService: dependencies.healthService,
+                        medicalRecordsService: dependencies.medicalRecordsService,
+                        messageService: dependencies.messageService,
+                        documentService: dependencies.documentService
+                    )
+                case .failure(let error):
+                    ContentUnavailableView(
+                        "API Configuration Required",
+                        systemImage: "network.slash",
+                        description: Text(error.localizedDescription)
+                    )
+                }
             }
+            .preferredColorScheme(.light)
         }
     }
 }

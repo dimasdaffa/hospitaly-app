@@ -8,7 +8,6 @@
 import SwiftUI
 
 struct MedicalRecordsView: View {
-    @Environment(\.dismiss) private var dismiss
     @State private var model = MedicalRecordsViewModel()
     @State private var loadAttempt = 0
 
@@ -20,73 +19,67 @@ struct MedicalRecordsView: View {
         @Bindable var model = model
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            LazyVStack(alignment: .leading, spacing: 16) {
                 filters
                 content
             }
-            .frame(maxWidth: 540)
-            .padding(16)
+            .padding(.horizontal, Theme.contentInset)
+            .padding(.top, 12)
+            .padding(.bottom, 24)
+            .frame(maxWidth: Theme.dashboardWidth)
             .frame(maxWidth: .infinity)
         }
-        .background(Color.themeDetailCanvas.ignoresSafeArea())
+        .scrollDismissesKeyboard(.interactively)
+        .pullToRefresh(isEnabled: model.phase != .loading) { await model.load(using: actions.loadHistory) }
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("Medical Records")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Close") { dismiss() }
-            }
-        }
-        .searchable(text: $model.query, prompt: "Search medical records")
+        .searchable(
+            text: $model.query, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search medical records"
+        )
+        .autocorrectionDisabled()
         .navigationDestination(for: MedicalRecordEntry.Route.self, destination: destination)
         .task(id: loadAttempt) { await model.load(using: actions.loadHistory) }
-        .refreshable { await model.load(using: actions.loadHistory) }
     }
 
     private var filters: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                filterButton("All Records", kind: nil)
-                ForEach(MedicalRecordEntry.Kind.allCases) { kind in
-                    filterButton(kind.rawValue, kind: kind)
-                }
-            }
-        }
-        .scrollIndicators(.hidden)
-    }
+        @Bindable var model = model
 
-    private func filterButton(_ title: String, kind: MedicalRecordEntry.Kind?) -> some View {
-        let selected = model.filter == kind
-        return Button {
-            model.filter = kind
-        } label: {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(selected ? Color.themeSurface : Color.themeSecondaryText)
-                .padding(.horizontal, 15)
-                .padding(.vertical, 9)
-                .background(selected ? Color.themePrimary : Color.themeSurface, in: Capsule())
-                .overlay { Capsule().strokeBorder(Color.themeOutline.opacity(selected ? 0 : 0.85)) }
+        return Picker("Record Type", selection: $model.filter) {
+            Text("All").tag(nil as MedicalRecordEntry.Kind?)
+            Text("Diagnosis").tag(Optional(MedicalRecordEntry.Kind.diagnosis))
+            Text("Labs").tag(Optional(MedicalRecordEntry.Kind.lab))
+            Text("Vaccines").tag(Optional(MedicalRecordEntry.Kind.vaccination))
         }
-        .buttonStyle(.plain)
+        .pickerStyle(.segmented)
     }
 
     @ContentBuilder
     private var content: some View {
         switch model.phase {
         case .loading:
-            ProgressView("Loading medical records…")
+            LoadingStateView(model.entries.isEmpty ? "Loading medical records…" : "Refreshing medical records…")
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 38)
+                .padding(.vertical, model.entries.isEmpty ? 38 : 6)
         case .failed(let message):
-            ContentUnavailableView {
-                Label("Couldn’t Load Records", systemImage: "exclamationmark.circle")
-            } description: {
-                Text(message)
-            } actions: {
-                Button("Retry") { loadAttempt += 1 }
-                    .buttonStyle(.borderedProminent)
+            if model.entries.isEmpty {
+                ContentUnavailableView {
+                    Label("Couldn’t Load Records", systemImage: "exclamationmark.circle")
+                } description: {
+                    Text(message)
+                } actions: {
+                    Button("Retry") { loadAttempt += 1 }
+                        .buttonStyle(.borderedProminent)
+                }
+            } else {
+                RefreshFailureView(message: message) { loadAttempt += 1 }
             }
         case .loaded:
+            EmptyView()
+        }
+
+        if !model.entries.isEmpty || model.phase == .loaded {
             history
         }
     }
@@ -104,7 +97,7 @@ struct MedicalRecordsView: View {
         } else if latest == nil && months.isEmpty {
             ContentUnavailableView(
                 "No Matching Records", systemImage: "magnifyingglass",
-                description: Text("Try a different keyword or select All Records.")
+                description: Text("Try a different keyword or select All.")
             )
         } else {
             if let latest {
@@ -114,20 +107,28 @@ struct MedicalRecordsView: View {
 
             if !months.isEmpty {
                 Text(latest == nil ? "Records" : "Past Records")
-                    .font(.headline)
+                    .font(.title3.bold())
                     .foregroundStyle(Color.themeText)
+                    .padding(.top, 4)
             }
 
             ForEach(months) { month in
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(month.title.uppercased())
-                        .font(.caption.weight(.bold))
-                        .tracking(0.6)
-                        .foregroundStyle(Color.themeSecondaryText)
-
+                Section {
                     ForEach(month.entries) { entry in
                         NavigationLink(value: entry.id) { MedicalRecordCard(entry: entry) }
                             .buttonStyle(.plain)
+                    }
+                } header: {
+                    HStack(spacing: 8) {
+                        Circle()
+                            .fill(Color.themeCrimsonInk)
+                            .frame(width: 7, height: 7)
+                        Text(month.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.themeSecondaryText)
+                        Rectangle()
+                            .fill(Color.themeGlassRose)
+                            .frame(height: 1)
                     }
                 }
             }
@@ -136,49 +137,50 @@ struct MedicalRecordsView: View {
 
     private func latestCard(_ entry: MedicalRecordEntry) -> some View {
         VStack(alignment: .leading, spacing: 11) {
-            Text("Last Visit")
-                .font(.subheadline.weight(.medium))
-
-            HStack {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(entry.provider ?? entry.title)
-                        .font(.title2.bold())
-                    Text(visitCaption(entry))
+            HStack(alignment: .top, spacing: 12) {
+                Label("Last Visit", systemImage: "calendar")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.themeCrimsonInk)
+                Spacer()
+                if let date = entry.date {
+                    Text(ClinicDate.label(date, as: .dateTime.day().month(.abbreviated).year()))
                         .font(.subheadline)
-                        .foregroundStyle(Color.themeSurface.opacity(0.85))
+                        .foregroundStyle(Color.themeSecondaryText)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(entry.title)
+                    .font(.title2.bold())
+                    .foregroundStyle(Color.themeText)
+
+                if let provider = entry.provider {
+                    Text(provider)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.themeText)
                 }
 
-                Spacer()
-
-                Image(systemName: "doc.text.fill")
-                    .font(.headline)
-                    .frame(width: 42, height: 42)
-                    .background(.white.opacity(0.18), in: .rect(cornerRadius: 12))
+                if let specialty = entry.subtitle {
+                    Text(specialty)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.themeSecondaryText)
+                }
             }
 
-            Rectangle().fill(.white.opacity(0.27)).frame(height: 1)
-
-            HStack {
+            HStack(spacing: 8) {
                 Text("View Full Report")
-                    .font(.subheadline.weight(.semibold))
                 Spacer()
                 Image(systemName: "arrow.right")
-                    .font(.subheadline.weight(.semibold))
             }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.themeCrimsonInk)
+            .padding(12)
+            .background(Color.themeGlassRose, in: .rect(cornerRadius: 14))
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(Color.themeSurface)
-        .background {
-            RoundedRectangle(cornerRadius: 22)
-                .fill(LinearGradient(colors: [.themePrimary, .themeDashboardHeroEnd], startPoint: .topLeading, endPoint: .bottomTrailing))
-                .shadow(color: Color.themePrimary.opacity(0.19), radius: 6, y: 4)
-        }
-    }
-
-    private func visitCaption(_ entry: MedicalRecordEntry) -> String {
-        let date = entry.date.map { ClinicDate.label($0, as: .dateTime.day().month(.abbreviated).year()) }
-        return [entry.subtitle, date].compactMap { $0 }.joined(separator: " • ")
+        .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        .contentShape(.rect(cornerRadius: Theme.cardRadius))
     }
 
     @ContentBuilder

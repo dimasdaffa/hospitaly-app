@@ -5,77 +5,71 @@
 //  Created by DIMAS DAFFA ERNANDA on 25/11/26.
 //
 
-import Foundation
 import SwiftUI
 
 struct HelpCenterView: View {
-    @State private var topics: [HelpTopic]?
-    @State private var loadError: String?
-    @State private var loadAttempt = 0
-
-    let loadTopics: @MainActor () async throws -> [HelpTopic]
-
     var body: some View {
-        Group {
-            if let topics, !topics.isEmpty {
-                List(topics, id: \.self) { topic in
-                    DisclosureGroup(topic.title) {
-                        Text(topic.answer)
-                            .font(.subheadline)
-                            .foregroundStyle(Color.themeSecondaryText)
-                            .padding(.vertical, 6)
-                    }
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 14) {
+                ForEach(HelpTopic.faq, id: \.title) { section in
+                    topicSection(section)
                 }
-                .listStyle(.insetGrouped)
-            } else if let loadError {
-                ContentUnavailableView {
-                    Label("Couldn’t Load Help Topics", systemImage: "exclamationmark.circle")
-                } description: {
-                    Text(loadError)
-                } actions: {
-                    Button("Retry") { loadAttempt += 1 }
-                        .buttonStyle(.borderedProminent)
-                }
-            } else if topics != nil {
-                ContentUnavailableView(
-                    "No Help Topics", systemImage: "questionmark.circle",
-                    description: Text("Hospital help topics will appear here.")
-                )
-            } else {
-                ProgressView("Loading help topics…")
             }
+            .padding(Theme.contentInset)
+            .frame(maxWidth: Theme.dashboardWidth)
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .scrollBounceBehavior(.basedOnSize)
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("Help Center")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: loadAttempt) { await load() }
-        .refreshable { await load() }
     }
 
-    private func load() async {
-        loadError = nil
-        topics = nil
-        do {
-            let result = try await loadTopics()
-            try Task.checkCancellation()
-            var seen: Set<HelpTopic> = []
-            topics = result.filter { seen.insert($0).inserted }
-        } catch where !Task.isCancelled && !(error is CancellationError) {
-            loadError = error.localizedDescription
-        } catch {
-            return
+    private func topicSection(_ section: HelpTopic.FAQSection) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(section.title)
+                .font(.headline)
+                .foregroundStyle(Color.themeText)
+
+            VStack(spacing: 0) {
+                ForEach(section.topics, id: \.title) { topic in
+                    if topic.title != section.topics.first?.title {
+                        Divider()
+                            .padding(.horizontal, 16)
+                    }
+
+                    topicRow(topic)
+                }
+            }
+            .hospitalyPanel(cornerRadius: 20)
         }
+    }
+
+    private func topicRow(_ topic: HelpTopic) -> some View {
+        DisclosureGroup {
+            Text(topic.answer)
+                .font(.subheadline)
+                .foregroundStyle(Color.themeSecondaryText)
+                .lineSpacing(3)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.themeGlassCanvas, in: .rect(cornerRadius: 12))
+                .padding(.top, 8)
+        } label: {
+            Text(topic.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.themeText)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .tint(Color.themeCrimsonInk)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 4)
     }
 }
 
 #Preview("Help Topics") {
     NavigationStack {
-        HelpCenterView(loadTopics: ProfileSettingsActions.preview.loadHelp)
-    }
-}
-
-#Preview("Empty Help Center") {
-    NavigationStack {
-        HelpCenterView(loadTopics: { [] })
+        HelpCenterView()
     }
 }

@@ -29,6 +29,11 @@ struct ConversationView: View {
                     if !model.hasLoaded {
                         initialState
                     } else {
+                        if model.isLoading && !model.isLoadingEarlier {
+                            LoadingStateView("Refreshing conversation…")
+                                .frame(maxWidth: .infinity)
+                        }
+
                         if let error = model.loadError {
                             retryRow(error) { await refresh() }
                         }
@@ -56,13 +61,17 @@ struct ConversationView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.interactively)
+            .pullToRefresh(isEnabled: !model.isLoading && !model.isSending && !model.isMarkingRead) {
+                await refresh()
+            }
             .onChange(of: model.messages.last?.id, initial: true) { _, id in
                 if let id { reader.scrollTo(id, anchor: .bottom) }
             }
         }
-        .background(Color.themeCanvas.ignoresSafeArea())
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle(model.peer.name)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbarVisibility(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) { header }
             ToolbarItem(placement: .topBarTrailing) {
@@ -73,7 +82,6 @@ struct ConversationView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
-        .refreshable { await refresh() }
         .task { await refresh() }
     }
 
@@ -108,7 +116,7 @@ struct ConversationView: View {
                     .buttonStyle(.borderedProminent)
             }
         } else {
-            ProgressView("Loading conversation…")
+            LoadingStateView("Loading conversation…")
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 38)
         }
@@ -117,7 +125,7 @@ struct ConversationView: View {
     @ContentBuilder
     private func earlierMessages(_ reader: ScrollViewProxy) -> some View {
         if model.isLoadingEarlier {
-            ProgressView("Loading earlier messages…")
+            LoadingStateView("Loading earlier messages…")
                 .font(.footnote)
                 .frame(maxWidth: .infinity)
         } else if model.hasEarlier {
@@ -143,13 +151,24 @@ struct ConversationView: View {
 
     private func bubble(_ message: Message) -> some View {
         let outgoing = message.senderId == model.patientID
+        let shape = UnevenRoundedRectangle(
+            topLeadingRadius: 18, bottomLeadingRadius: outgoing ? 18 : 6,
+            bottomTrailingRadius: outgoing ? 6 : 18, topTrailingRadius: 18
+        )
+
         return VStack(alignment: outgoing ? .trailing : .leading, spacing: 4) {
             Text(message.content)
                 .font(.subheadline)
                 .foregroundStyle(outgoing ? Color.themeSurface : .themeText)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 9)
-                .background(outgoing ? Color.themePrimary : .themeSurface, in: .rect(cornerRadius: 16))
+                .background {
+                    if outgoing {
+                        shape.fill(Theme.crimsonGradient)
+                    } else {
+                        shape.fill(Color.themeSurface)
+                    }
+                }
 
             if let date = message.createdAt {
                 Text(messageDate(date))
@@ -188,7 +207,9 @@ struct ConversationView: View {
                     .lineLimit(1...4)
                     .padding(.horizontal, 13)
                     .padding(.vertical, 10)
-                    .background(Color.themeSubtleSurface, in: .rect(cornerRadius: 17))
+                    .foregroundStyle(Color.themeText)
+                    .background(Color.themeGlassCanvas, in: .rect(cornerRadius: 18))
+                    .overlay { RoundedRectangle(cornerRadius: 18).strokeBorder(Color.themeGlassRose) }
                     .disabled(model.isSending || model.needsHistoryCheck)
 
                 Button {
@@ -196,8 +217,7 @@ struct ConversationView: View {
                 } label: {
                     Group {
                         if model.isSending {
-                            ProgressView()
-                                .tint(.themeSurface)
+                            LoadingStateView(showsLightBackdrop: true)
                         } else {
                             Label("Send", systemImage: "arrow.up")
                                 .labelStyle(.iconOnly)
@@ -205,8 +225,8 @@ struct ConversationView: View {
                                 .foregroundStyle(Color.themeSurface)
                         }
                     }
-                    .frame(width: 42, height: 42)
-                    .background(model.canSend || model.isSending ? Color.themePrimary : .themeMutedText, in: Circle())
+                    .frame(width: 44, height: 44)
+                    .background(model.canSend || model.isSending ? Color.themeCrimsonInk : .themeMutedText, in: Circle())
                 }
                 .buttonStyle(.plain)
                 .disabled(!model.canSend)
@@ -222,7 +242,7 @@ struct ConversationView: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity)
-        .background(Color.themeSurface, ignoresSafeAreaEdges: .bottom)
+        .hospitalyActionBar()
         .overlay(alignment: .top) { Divider() }
     }
 

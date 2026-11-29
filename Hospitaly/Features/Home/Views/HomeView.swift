@@ -9,176 +9,320 @@ import Foundation
 import SwiftUI
 
 struct HomeView: View {
+    struct Shortcut: Identifiable {
+        let title: String
+        let symbol: String
+        let action: () -> Void
+
+        var id: String { title }
+    }
+
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @FocusState private var searchFocused: Bool
     @State private var viewModel = HomeViewModel()
     @State private var carePlan = CarePlanViewModel()
+    @State private var search = ""
+    @State private var isPullRefreshing = false
 
     let patientName: String
     let isActive: Bool
     let hasUnreadNotifications: Bool
     let loadAppointments: @MainActor () async throws -> [Appointment]
     let onBook: () -> Void
+    let onSearchDoctors: (String) -> Void
     let onSeeAll: () -> Void
     let onOpenAppointment: (AppointmentPresentation) -> Void
     let onOpenNotifications: (() -> Void)?
+    var shortcuts: [Shortcut] = []
     var carePlanActions: CarePlanActions? = nil
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                header
-                bookingBanner
-                nextAppointment
-
-                if let carePlanActions {
-                    CarePlanView(
-                        viewModel: carePlan,
-                        onRetry: { Task { await carePlan.load(using: carePlanActions.load) } },
-                        onMarkTaken: { entry in
-                            Task { await carePlan.markTaken(entry, using: carePlanActions.markTaken) }
-                        }
-                    )
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: -Theme.heroOverlap) {
+                    hero(topInset: geometry.safeAreaInsets.top)
+                    services
                 }
             }
-            .frame(maxWidth: 540)
-            .padding(16)
-            .frame(maxWidth: .infinity)
-        }
-        .background(Color.themeCanvas.ignoresSafeArea())
-        .task(id: isActive) {
-            if isActive {
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .pullToRefresh(isEnabled: isActive && !viewModel.isLoading && !carePlan.isLoading) {
+                isPullRefreshing = true
+                defer { isPullRefreshing = false }
                 await refresh()
             }
+            .ignoresSafeArea(.container, edges: .top)
         }
-        .refreshable { await refresh() }
+        .overlay(alignment: .top) {
+            if isPullRefreshing {
+                LoadingStateView("Refreshing dashboard…")
+                    .foregroundStyle(Color.themeText)
+                    .padding(.horizontal, 18)
+                    .padding(.bottom, 10)
+                    .hospitalyPanel(cornerRadius: 20)
+                    .padding(.top, 8)
+                    .allowsHitTesting(false)
+            }
+        }
+        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .task(id: isActive) {
+            if isActive { await refresh() }
+        }
+    }
+
+    private func hero(topInset: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 18) {
+            header
+            nextAppointment
+        }
+        .hospitalyPageHero(topInset: topInset)
     }
 
     private var header: some View {
-        let words = patientName.split(whereSeparator: \.isWhitespace)
-        let initials = words.prefix(2).compactMap(\.first).map { String($0) }.joined().uppercased()
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("RS Permata Sehat")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.themeSurface.opacity(0.85))
 
-        return HStack(spacing: 10) {
-            Text(initials.isEmpty ? "P" : initials)
-                .font(.subheadline.weight(.bold))
-                .foregroundStyle(Color.themePrimary)
-                .frame(width: 44, height: 44)
-                .background(Color.themePrimary.opacity(0.08), in: Circle())
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Welcome Back,")
-                    .font(.caption)
-                    .foregroundStyle(Color.themeSecondaryText)
-                Text(words.isEmpty ? "Patient" : patientName)
-                    .font(.subheadline.bold())
-                    .foregroundStyle(Color.themeText)
+                Text("Hello, \(patientFirstName)")
+                    .font(.largeTitle.bold())
+                    .foregroundStyle(Color.themeSurface)
+                    .accessibilityAddTraits(.isHeader)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer()
-
-            if let onOpenNotifications {
-                Button(action: onOpenNotifications) {
-                    Label("Notifications", systemImage: "bell")
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .foregroundStyle(Color.themeSecondaryText)
-                        .frame(width: 44, height: 44)
-                        .overlay(alignment: .topTrailing) {
-                            if hasUnreadNotifications {
-                                Circle()
-                                    .fill(Color.themePrimary)
-                                    .frame(width: 7, height: 7)
-                                    .padding(5)
-                            }
-                        }
+            GlassEffectContainer(spacing: 7) {
+                HStack(spacing: 9) {
+                    if let onOpenNotifications {
+                        headerButton(
+                            "Notifications", symbol: "bell", hasIndicator: hasUnreadNotifications,
+                            action: onOpenNotifications
+                        )
+                    }
                 }
-                .buttonStyle(.plain)
             }
+            .environment(\.colorScheme, .dark)
         }
     }
 
-    private var bookingBanner: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Label("RS Permata Sehat", systemImage: "cross.case")
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(Color.themeSurface.opacity(0.18), in: Capsule())
+    private var patientFirstName: String {
+        patientName.split(whereSeparator: \.isWhitespace).first.map { String($0) } ?? "Patient"
+    }
 
-            Text("Your Health,\nOur Priority")
-                .font(.title2.bold())
-
-            Button(action: onBook) {
-                Label("Book Now", systemImage: "arrow.right")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(Color.themePrimary)
-                    .padding(.horizontal, 15)
-                    .frame(minHeight: 40)
-                    .background(Color.themeSurface, in: Capsule())
-            }
-            .buttonStyle(.plain)
+    private func headerButton(
+        _ title: String, symbol: String, hasIndicator: Bool = false, action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .labelStyle(.iconOnly)
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color.themeSurface)
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.tint(Color.themeCrimsonDeep.opacity(0.35)).interactive(), in: Circle())
+                .overlay(alignment: .topTrailing) {
+                    if hasIndicator {
+                        Circle()
+                            .fill(Color.themePrimaryHighlight)
+                            .frame(width: 8, height: 8)
+                            .overlay { Circle().strokeBorder(Color.themeSurface, lineWidth: 1) }
+                            .offset(x: -4, y: 4)
+                    }
+                }
         }
-        .foregroundStyle(Color.themeSurface)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(22)
-        .background {
-            RoundedRectangle(cornerRadius: 26)
-                .fill(
-                    LinearGradient(
-                        colors: [.themePrimary, .themeDashboardHeroEnd],
-                        startPoint: .topLeading, endPoint: .bottomTrailing
-                    )
-                )
-                .shadow(color: Color.themePrimary.opacity(0.24), radius: 7, y: 6)
-        }
+        .buttonStyle(.plain)
     }
 
     private var nextAppointment: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Next Appointment")
                     .font(.headline)
-                    .foregroundStyle(Color.themeText)
+                    .foregroundStyle(Color.themeSurface)
+                    .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("See All", action: onSeeAll)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.themePrimary)
-                    .buttonStyle(.plain)
+                Button(action: onSeeAll) {
+                    Label("See All", systemImage: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(Color.themeSurface)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.plain)
             }
 
-            switch viewModel.phase {
-            case .loading:
-                ProgressView("Loading appointments…")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-            case .loaded(let appointment):
-                if let appointment {
-                    HomeAppointmentCardView(
-                        appointment: appointment,
-                        onDetails: { onOpenAppointment(.details(appointment)) },
-                        onReschedule: appointment.canBeChanged ? { onOpenAppointment(.reschedule(appointment)) } : nil
-                    )
-                } else {
-                    ContentUnavailableView {
-                        Label("No Upcoming Appointments", systemImage: "calendar")
-                    } description: {
-                        Text("Book a visit to see your next appointment here.")
-                    } actions: {
-                        Button("Find a Doctor", action: onBook)
-                            .buttonStyle(.borderedProminent)
-                    }
-                    .background(Color.themeSurface, in: .rect(cornerRadius: 20))
+            appointmentContent
+        }
+    }
+
+    @ContentBuilder
+    private var appointmentContent: some View {
+        switch viewModel.phase {
+        case .loading:
+            Group {
+                if !isPullRefreshing {
+                    LoadingStateView("Loading appointments…", showsLightBackdrop: true)
+                        .tint(.themeSurface)
+                        .foregroundStyle(Color.themeSurface)
                 }
-            case .failed(let error):
-                ContentUnavailableView {
-                    Label("Couldn’t Load Appointments", systemImage: "exclamationmark.circle")
-                } description: {
-                    Text(error)
-                } actions: {
-                    Button("Retry", action: retryAppointment)
-                        .buttonStyle(.borderedProminent)
-                }
-                .background(Color.themeSurface, in: .rect(cornerRadius: 20))
+            }
+            .frame(maxWidth: .infinity, minHeight: 125)
+            .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius), tone: .crimson)
+        case .loaded(let appointment):
+            if let appointment {
+                HomeAppointmentCardView(
+                    appointment: appointment,
+                    onDetails: { onOpenAppointment(.details(appointment)) }
+                )
+            } else {
+                appointmentState(
+                    "No Upcoming Appointments", detail: "Book a visit to see it here.",
+                    symbol: "calendar", actionTitle: "Find a Doctor", action: onBook
+                )
+            }
+            if let error = viewModel.refreshError {
+                RefreshFailureView(message: error, isRetrying: viewModel.isLoading, onRetry: retryAppointment)
+            }
+        case .failed(let error):
+            appointmentState(
+                "Couldn’t Load Appointments", detail: error, symbol: "exclamationmark.circle",
+                actionTitle: "Retry", action: retryAppointment
+            )
+        }
+    }
+
+    private func appointmentState(
+        _ title: String, detail: String, symbol: String, actionTitle: String, action: @escaping () -> Void
+    ) -> some View {
+        HStack(alignment: .top, spacing: 13) {
+            Image(systemName: symbol)
+                .font(.title3)
+                .foregroundStyle(Color.themeSurface)
+                .frame(width: 44, height: 44)
+                .background(Color.themeSurface.opacity(0.13), in: .rect(cornerRadius: 14))
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(Color.themeSurface)
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.themeSurface.opacity(0.88))
+                Button(actionTitle, action: action)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Color.themeSurface)
+                    .frame(minHeight: 44)
+                    .buttonStyle(.plain)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius), tone: .crimson)
+    }
+
+    private var services: some View {
+        VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
+            doctorSearch
+
+            if !shortcuts.isEmpty { careShortcuts }
+
+            if let carePlanActions {
+                CarePlanView(
+                    viewModel: carePlan,
+                    onRetry: { Task { await carePlan.load(using: carePlanActions.load) } },
+                    onMarkTaken: { entry in
+                        Task { await carePlan.markTaken(entry, using: carePlanActions.markTaken) }
+                    },
+                    showsLoadingIndicator: !isPullRefreshing
+                )
             }
         }
+        .padding(.horizontal, Theme.contentInset)
+        .padding(.bottom, Theme.sectionSpacing)
+        .frame(maxWidth: Theme.dashboardWidth)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var doctorSearch: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "magnifyingglass")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.themeCrimsonInk)
+
+            TextField(
+                "Search doctors or specialties", text: $search,
+                prompt: Text("Search doctors or specialties").foregroundStyle(Color.themeSecondaryText)
+            )
+            .font(.subheadline)
+            .foregroundStyle(Color.themeText)
+            .focused($searchFocused)
+            .submitLabel(.search)
+            .autocorrectionDisabled()
+            .onSubmit(searchDoctors)
+
+            Button(action: searchDoctors) {
+                Label(search.isEmpty ? "Find a Doctor" : "Search", systemImage: "arrow.right")
+                    .labelStyle(.iconOnly)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(Color.themeCrimsonInk)
+                    .frame(width: 44, height: 44)
+                    .background(Color.themeGlassRose, in: Circle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.leading, 17)
+        .padding(.trailing, 6)
+        .frame(minHeight: Theme.heroOverlap * 2)
+        .hospitalyGlassSurface(in: Capsule())
+    }
+
+    private var careShortcuts: some View {
+        let columnCount = dynamicTypeSize.isAccessibilitySize ? 2 : 4
+        let rowStarts = Array(stride(from: 0, to: shortcuts.count, by: columnCount))
+
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Care Shortcuts")
+                .font(.title3.bold())
+                .foregroundStyle(Color.themeText)
+                .accessibilityAddTraits(.isHeader)
+
+            Grid(horizontalSpacing: 8, verticalSpacing: 14) {
+                ForEach(rowStarts, id: \.self) { start in
+                    GridRow(alignment: .top) {
+                        ForEach(shortcuts[start..<min(start + columnCount, shortcuts.count)]) { shortcut in
+                            shortcutButton(shortcut)
+                        }
+                    }
+                }
+            }
+            .padding(12)
+            .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+        }
+    }
+
+    private func shortcutButton(_ shortcut: Shortcut) -> some View {
+        Button(action: shortcut.action) {
+            VStack(spacing: 7) {
+                Image(systemName: shortcut.symbol)
+                    .font(.system(size: 19, weight: .medium))
+                    .foregroundStyle(Color.themeCrimsonInk)
+                    .frame(width: 44, height: 44)
+                    .background(Color.themeGlassRose, in: .rect(cornerRadius: 15))
+
+                Text(shortcut.title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.themeText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .top)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func searchDoctors() {
+        searchFocused = false
+        onSearchDoctors(search.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 
     private func retryAppointment() {
@@ -198,7 +342,14 @@ struct HomeView: View {
     HomeView(
         patientName: "Demo Patient", isActive: true, hasUnreadNotifications: true,
         loadAppointments: { Appointment.samples },
-        onBook: {}, onSeeAll: {}, onOpenAppointment: { _ in }, onOpenNotifications: {},
+        onBook: {}, onSearchDoctors: { _ in }, onSeeAll: {}, onOpenAppointment: { _ in },
+        onOpenNotifications: {},
+        shortcuts: [
+            .init(title: "Appointments", symbol: "calendar.badge.clock", action: {}),
+            .init(title: "Health Tracker", symbol: "waveform.path.ecg", action: {}),
+            .init(title: "Records", symbol: "folder", action: {}),
+            .init(title: "Documents", symbol: "doc.text", action: {})
+        ],
         carePlanActions: .preview
     )
     .tint(.themePrimary)
@@ -208,7 +359,8 @@ struct HomeView: View {
     HomeView(
         patientName: "Demo Patient", isActive: true, hasUnreadNotifications: false,
         loadAppointments: { [] },
-        onBook: {}, onSeeAll: {}, onOpenAppointment: { _ in }, onOpenNotifications: {}
+        onBook: {}, onSearchDoctors: { _ in }, onSeeAll: {}, onOpenAppointment: { _ in },
+        onOpenNotifications: {}
     )
     .tint(.themePrimary)
 }
@@ -216,8 +368,28 @@ struct HomeView: View {
 #Preview("Couldn’t Load Appointments") {
     HomeView(
         patientName: "Demo Patient", isActive: true, hasUnreadNotifications: false,
-        loadAppointments: { throw APIError.connectionFailed },
-        onBook: {}, onSeeAll: {}, onOpenAppointment: { _ in }, onOpenNotifications: {}
+        loadAppointments: { throw APIError.offline },
+        onBook: {}, onSearchDoctors: { _ in }, onSeeAll: {}, onOpenAppointment: { _ in },
+        onOpenNotifications: {}
+    )
+    .tint(.themePrimary)
+}
+
+#Preview("Dashboard Refresh Failure") {
+    @Previewable @State var didLoad = false
+
+    HomeView(
+        patientName: "Demo Patient", isActive: true, hasUnreadNotifications: false,
+        loadAppointments: {
+            if didLoad {
+                try await Task.sleep(for: .seconds(2))
+                throw APIError.timedOut
+            }
+            didLoad = true
+            return Appointment.samples
+        },
+        onBook: {}, onSearchDoctors: { _ in }, onSeeAll: {}, onOpenAppointment: { _ in },
+        onOpenNotifications: {}
     )
     .tint(.themePrimary)
 }

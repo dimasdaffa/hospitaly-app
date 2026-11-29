@@ -20,7 +20,7 @@ struct DoctorSpecialtyFilters: View {
                     chip(specialty, specialty: specialty)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, Theme.contentInset)
             .padding(.bottom, 6)
         }
         .scrollIndicators(.hidden)
@@ -36,13 +36,12 @@ struct DoctorSpecialtyFilters: View {
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(isSelected ? Color.themeSurface : Color.themeSecondaryText)
                 .padding(.horizontal, 20)
-                .frame(height: 36)
-                .background(isSelected ? Color.themePrimary : Color.themeSurface, in: Capsule())
+                .frame(minHeight: 40)
+                .background(isSelected ? Color.themeCrimsonInk : Color.themeSurface.opacity(0.88), in: Capsule())
                 .overlay {
                     Capsule()
-                        .strokeBorder(Color.themeOutline, lineWidth: isSelected ? 0 : 1)
+                        .strokeBorder(Color.themeGlassRose, lineWidth: isSelected ? 0 : 1)
                 }
-                .shadow(color: isSelected ? Color.themePrimary.opacity(0.20) : .clear, radius: 4, y: 2)
         }
         .buttonStyle(.plain)
     }
@@ -56,5 +55,5 @@ struct DoctorSpecialtyFilters: View {
         selection: $viewModel.selectedSpecialty
     )
     .padding(.vertical)
-    .background(Color.themeCanvas)
+    .background(Theme.roseCanvas)
 }

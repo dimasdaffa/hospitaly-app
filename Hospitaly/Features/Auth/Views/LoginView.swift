@@ -8,6 +8,11 @@
 import SwiftUI
 
 struct LoginView: View {
+    private enum Field: Hashable {
+        case email, password
+    }
+
+    @FocusState private var focusedField: Field?
     @State private var viewModel = LoginViewModel()
     @State private var showsRegistration = false
     @State private var didRegister = false
@@ -17,87 +22,85 @@ struct LoginView: View {
     var onRegister: (@MainActor (RegisterRequest) async throws -> String)?
 
     var body: some View {
-        @Bindable var model = viewModel
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header
-
-                VStack(spacing: 16) {
-                    TextField("Email", text: $model.email)
-                        .textContentType(.username)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-
-                    SecureField("Password", text: $model.password)
-                        .textContentType(.password)
-                        .submitLabel(.go)
-                        .onSubmit(signIn)
-                }
-                .textFieldStyle(.roundedBorder)
-                .disabled(viewModel.isSigningIn)
-
-                if let message = viewModel.errorMessage {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(Color.themePrimary)
-                } else if didRegister {
-                    Text("Account created. Sign in with your new password.")
-                        .font(.footnote)
-                        .foregroundStyle(Color.themeAvailableText)
-                }
-
-                PrimaryActionButton(
-                    title: viewModel.isSigningIn ? "Signing In…" : "Sign In",
-                    icon: "arrow.right",
-                    action: signIn
-                )
-                .disabled(!viewModel.canSignIn)
-
-                if onRegister != nil {
-                    Button("Create Patient Account") { showsRegistration = true }
-                        .font(.subheadline.weight(.semibold))
-                        .disabled(viewModel.isSigningIn)
-                }
-
-                #if DEBUG
-                connectionCheck
-                #endif
+        if showsRegistration, let onRegister {
+            RegisterView(
+                onRegister: onRegister,
+                onReturnToSignIn: { showsRegistration = false }
+            ) { credentials in
+                viewModel.useRegisteredCredentials(credentials)
+                didRegister = true
+                showsRegistration = false
             }
-            .frame(maxWidth: 440)
-            .padding(24)
-            .frame(maxWidth: .infinity)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .foregroundStyle(Color.themeText)
-        .background(Color.themeDetailCanvas.ignoresSafeArea())
-        .sheet(isPresented: $showsRegistration) {
-            if let onRegister {
-                NavigationStack {
-                    RegisterView(onRegister: onRegister) { email in
-                        viewModel.useRegisteredEmail(email)
-                        didRegister = true
-                    }
-                }
-                .tint(Color.themePrimary)
+        } else {
+            AuthLayout(title: "Welcome back", subtitle: "Sign in to manage your appointments and health records.") {
+                form
             }
         }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Image(systemName: "cross.case.fill")
-                .font(.title)
-                .foregroundStyle(Color.themePrimary)
-                .padding(.bottom, 8)
+    private var form: some View {
+        @Bindable var model = viewModel
 
-            Text("RS Permata Sehat")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.themePrimary)
+        return VStack(alignment: .leading, spacing: 18) {
+            Text("Sign In")
+                .font(.title2.bold())
 
-            Text("Patient Sign In")
-                .font(.largeTitle.bold())
+            VStack(spacing: 12) {
+                TextField("Email", text: $model.email)
+                    .textContentType(.username)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.next)
+                    .focused($focusedField, equals: .email)
+                    .onSubmit { focusedField = .password }
+                    .hospitalyAuthField(symbol: "envelope", isFocused: focusedField == .email)
+
+                SecureField("Password", text: $model.password)
+                    .textContentType(.password)
+                    .submitLabel(.go)
+                    .onSubmit(signIn)
+                    .focused($focusedField, equals: .password)
+                    .hospitalyAuthField(symbol: "lock", isFocused: focusedField == .password)
+            }
+            .disabled(model.isSigningIn)
+
+            if let message = model.errorMessage {
+                Label(message, systemImage: "exclamationmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Color.themeCrimsonInk)
+            } else if didRegister {
+                Label("Account created. Tap Sign In to continue.", systemImage: "checkmark.circle")
+                    .font(.footnote)
+                    .foregroundStyle(Color.themeAvailableText)
+            }
+
+            PrimaryActionButton(
+                title: model.isSigningIn ? "Signing In…" : "Sign In",
+                icon: "arrow.right", cornerRadius: 27, isLoading: model.isSigningIn, action: signIn
+            )
+            .disabled(!model.canSignIn)
+
+            if onRegister != nil {
+                HStack(spacing: 6) {
+                    Text("New to Hospitaly?")
+                        .foregroundStyle(Color.themeSecondaryText)
+                    Button("Sign Up") {
+                        focusedField = nil
+                        showsRegistration = true
+                    }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Color.themeCrimsonInk)
+                    .frame(minHeight: 44)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+                .disabled(model.isSigningIn)
+            }
+
+            #if DEBUG
+            connectionCheck
+            #endif
         }
     }
 
@@ -120,7 +123,9 @@ struct LoginView: View {
     #endif
 
     private func signIn() {
-        if viewModel.canSignIn { didRegister = false }
+        guard viewModel.canSignIn else { return }
+        focusedField = nil
+        didRegister = false
         Task { await viewModel.signIn(using: onSignIn) }
     }
 }

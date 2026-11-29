@@ -16,14 +16,25 @@ struct SecuritySettingsView: View {
 
         Form {
             Section {
+                Label("Change Password", systemImage: "lock.shield")
+                    .font(.title3.bold())
+                    .foregroundStyle(Color.themeSurface)
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background {
+                        CrimsonHeaderBackdrop().clipShape(.rect(cornerRadius: Theme.cardRadius))
+                    }
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+            }
+
+            Section {
                 SecureField("Current Password", text: $model.currentPassword)
                     .textContentType(.password)
                 SecureField("New Password", text: $model.newPassword)
                     .textContentType(.newPassword)
                 SecureField("Confirm New Password", text: $model.confirmation)
                     .textContentType(.newPassword)
-            } header: {
-                Text("Change Password")
             } footer: {
                 Text("Use at least 8 characters for your new password.")
             }
@@ -41,19 +52,22 @@ struct SecuritySettingsView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .environment(\.colorScheme, .light)
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .disabled(model.isSaving)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Security")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(model.isSaving)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            PrimaryActionButton(title: model.isSaving ? "Updating…" : "Update Password") {
+            PrimaryActionButton(title: model.isSaving ? "Updating…" : "Update Password", isLoading: model.isSaving) {
                 Task { await model.save(using: changePassword) }
             }
             .disabled(!model.canSave)
             .padding(.horizontal, 20)
             .padding(.vertical, 10)
-            .background(Color.themeSurface, ignoresSafeAreaEdges: .bottom)
+            .hospitalyActionBar()
         }
     }
 

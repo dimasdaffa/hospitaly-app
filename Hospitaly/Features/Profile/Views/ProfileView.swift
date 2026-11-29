@@ -52,53 +52,47 @@ struct ProfileView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(spacing: 18) {
                 identity
+                    .padding(16)
+                    .hospitalyPanel()
 
-                if settings != nil || documents != nil {
-                    VStack(alignment: .leading, spacing: 10) {
-                        heading("Account Management")
-                        if settings != nil { routeLink(.personal) }
-                        if documents != nil { routeLink(.documents) }
-                        if settings != nil {
-                            routeLink(.security)
-                            routeLink(.notifications)
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    heading("Other")
-                    if settings != nil { routeLink(.help) }
-                    Button(role: .destructive, action: signOut) {
-                        row("Log Out", symbol: "rectangle.portrait.and.arrow.right", accent: .themePrimary,
-                            titleColor: .themePrimary)
-                    }
-                    .buttonStyle(.plain)
-
-                    if let signOutError {
-                        Text(signOutError)
-                            .font(.footnote)
-                            .foregroundStyle(Color.themePrimary)
-                    }
-                }
+                settingsContent
             }
-            .frame(maxWidth: 440)
-            .padding(24)
+            .padding(Theme.contentInset)
+            .frame(maxWidth: Theme.dashboardWidth)
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background(Color.themeDetailCanvas.ignoresSafeArea())
-        .navigationTitle("Profile Settings")
-        .navigationBarTitleDisplayMode(.inline)
+        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.large)
         .navigationDestination(for: Route.self, destination: destination)
     }
 
     private var identity: some View {
-        VStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 7) {
+                Text(profile.name)
+                    .font(.title2.bold())
+                    .foregroundStyle(Color.themeText)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let patientNumber = profile.patientNumber {
+                    Label("Patient ID #\(patientNumber)", systemImage: "person.text.rectangle")
+                        .font(.footnote.weight(.medium))
+                        .foregroundStyle(Color.themeSecondaryText)
+                }
+
+                Text(profile.email)
+                    .font(.footnote)
+                    .foregroundStyle(Color.themeSecondaryText)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
             if settings != nil {
                 NavigationLink(value: Route.personal) {
-                    ProfileAvatar(url: avatarURL)
+                    ProfileAvatar(url: avatarURL, size: 86)
                         .overlay(alignment: .bottomTrailing) {
                             Image(systemName: "camera.fill")
                                 .font(.caption.weight(.semibold))
@@ -110,38 +104,72 @@ struct ProfileView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                ProfileAvatar(url: avatarURL)
+                ProfileAvatar(url: avatarURL, size: 86)
             }
-
-            Text(profile.name)
-                .font(.title2.bold())
-                .foregroundStyle(Color.themeText)
-
-            if let patientNumber = profile.patientNumber {
-                Text("Patient ID #\(patientNumber)")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.themeSecondaryText)
-            }
-
-            Text(profile.email)
-                .font(.footnote)
-                .foregroundStyle(Color.themeSecondaryText)
         }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 4)
     }
 
-    private func heading(_ title: String) -> some View {
-        Text(title.uppercased())
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(Color.themeSecondaryText)
-            .padding(.horizontal, 4)
+    private var accountRoutes: [Route] {
+        var routes: [Route] = []
+        if settings != nil { routes.append(.personal) }
+        if documents != nil { routes.append(.documents) }
+        if settings != nil { routes.append(contentsOf: [.security, .notifications]) }
+        return routes
+    }
+
+    private var settingsContent: some View {
+        let routes = accountRoutes
+
+        return VStack(alignment: .leading, spacing: 18) {
+            if !routes.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("Account")
+                        .font(.headline)
+                        .foregroundStyle(Color.themeText)
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 7)
+
+                    ForEach(routes, id: \.self) { route in
+                        if route != routes.first { rowDivider }
+                        routeLink(route)
+                    }
+                }
+                .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
+            }
+
+            VStack(spacing: 0) {
+                routeLink(.help)
+                rowDivider
+
+                Button(role: .destructive, action: signOut) {
+                    row(
+                        "Log Out", symbol: "rectangle.portrait.and.arrow.right", accent: .themeCrimsonInk,
+                        titleColor: .themeCrimsonInk
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+            .hospitalyPanel()
+
+            if let signOutError {
+                Text(signOutError)
+                    .font(.footnote)
+                    .foregroundStyle(Color.themeCrimsonInk)
+            }
+        }
+    }
+
+    private var rowDivider: some View {
+        Rectangle()
+            .fill(Color.themeDivider)
+            .frame(height: 1)
+            .padding(.leading, 64)
     }
 
     private func routeLink(_ route: Route) -> some View {
         NavigationLink(value: route) {
-            row(route.title, symbol: route.icon, accent: route == .help ? .themeSecondaryText : .themePrimary,
+            row(route.title, symbol: route.icon, accent: route == .help ? .themeSecondaryText : .themeCrimsonInk,
                 subtitle: route.subtitle, showsChevron: true)
         }
         .buttonStyle(.plain)
@@ -175,29 +203,31 @@ struct ProfileView: View {
                     .foregroundStyle(Color.themeMutedText)
             }
         }
-        .padding(14)
-        .background(Color.themeSurface, in: .rect(cornerRadius: 17))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
         .contentShape(.rect)
     }
 
-    @ContentBuilder
     private func destination(_ route: Route) -> some View {
-        switch route {
-        case .personal:
-            if let settings { PersonalInfoView(profile: profile, avatarURL: avatarURL, actions: settings) }
-        case .documents:
-            if let documents { DocumentsView(actions: documents) }
-        case .security:
-            if let settings { SecuritySettingsView(changePassword: settings.changePassword) }
-        case .notifications:
-            if let settings {
-                NotificationSettingsView(
-                    loadSettings: settings.loadNotificationSettings, saveSettings: settings.saveNotificationSettings
-                )
+        Group {
+            switch route {
+            case .personal:
+                if let settings { PersonalInfoView(profile: profile, avatarURL: avatarURL, actions: settings) }
+            case .documents:
+                if let documents { DocumentsView(actions: documents) }
+            case .security:
+                if let settings { SecuritySettingsView(changePassword: settings.changePassword) }
+            case .notifications:
+                if let settings {
+                    NotificationSettingsView(
+                        loadSettings: settings.loadNotificationSettings, saveSettings: settings.saveNotificationSettings
+                    )
+                }
+            case .help:
+                HelpCenterView()
             }
-        case .help:
-            if let settings { HelpCenterView(loadTopics: settings.loadHelp) }
         }
+        .toolbarVisibility(.visible, for: .navigationBar)
     }
 
     private func signOut() {

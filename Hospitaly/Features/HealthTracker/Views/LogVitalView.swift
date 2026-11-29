@@ -33,10 +33,8 @@ struct LogVitalView: View {
 
         ScrollView {
             VStack(spacing: 20) {
-                header
-
                 VStack(spacing: 22) {
-                    VitalMetricTabs(selection: $model.metric, metrics: [.bloodPressure, .heartRate, .weight])
+                    VitalMetricTabs(selection: $model.metric)
 
                     if model.usesKeyboard {
                         HStack(alignment: .top, spacing: 12) {
@@ -49,30 +47,37 @@ struct LogVitalView: View {
                         wheels
                     }
 
-                    Button(model.usesKeyboard ? "Use Wheel" : "Type a Value", action: model.toggleEntryMode)
-                        .buttonStyle(.plain)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.themeSecondaryText)
+                    Button(action: model.toggleEntryMode) {
+                        Text(model.usesKeyboard ? "Use Wheel" : "Type a Value")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.themeSecondaryText)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                 }
                 .disabled(model.isSaving || model.saveUnconfirmed)
 
                 lastReadingCard
 
                 if let message = model.errorMessage {
-                    Text(message)
+                    Label(message, systemImage: "exclamationmark.circle.fill")
                         .font(.footnote)
-                        .foregroundStyle(Color.themePrimary)
+                        .foregroundStyle(Color.themeCrimsonInk)
                         .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(14)
+                        .background(Color.themeGlassRose, in: .rect(cornerRadius: 16))
                 }
             }
-            .frame(maxWidth: 508)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.contentInset)
             .padding(.top, 20)
             .padding(.bottom, 12)
+            .frame(maxWidth: Theme.dashboardWidth)
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background(Color.themeSurface.ignoresSafeArea())
+        .background { Theme.roseCanvas.ignoresSafeArea() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
                 if model.saveUnconfirmed {
@@ -80,44 +85,30 @@ struct LogVitalView: View {
                 } else {
                     PrimaryActionButton(
                         title: model.isSaving ? "Saving…" : "Save Entry", icon: "arrow.right",
-                        cornerRadius: 27, action: save
+                        cornerRadius: 27, isLoading: model.isSaving, action: save
                     )
                     .disabled(!model.canSave)
                 }
             }
-            .frame(maxWidth: 508)
-            .padding(.horizontal, 24)
+            .padding(.horizontal, Theme.contentInset)
             .padding(.vertical, 12)
+            .frame(maxWidth: Theme.dashboardWidth)
             .frame(maxWidth: .infinity)
-            .background(Color.themeSurface, ignoresSafeAreaEdges: .bottom)
+            .hospitalyActionBar()
             .overlay(alignment: .top) { Divider() }
         }
         .interactiveDismissDisabled(model.isSaving || model.saveUnconfirmed)
-        .task(id: model.metric) { await model.loadLatest(in: range, using: actions.load) }
-    }
-
-    private var header: some View {
-        VStack(spacing: 4) {
-            Text("Log Vitals")
-                .font(.title3.bold())
-                .foregroundStyle(Color.themeText)
-            Text("Enter your latest reading")
-                .font(.subheadline)
-                .foregroundStyle(Color.themeSecondaryText)
-        }
-        .frame(maxWidth: .infinity)
-        .overlay(alignment: .topTrailing) {
-            Button(action: close) {
-                Label("Close", systemImage: "xmark")
-                    .labelStyle(.iconOnly)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.themeSecondaryText)
-                    .frame(width: 34, height: 34)
-                    .background(Color.themeSubtleSurface, in: .circle)
+        .navigationTitle("Log Vitals")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if !model.saveUnconfirmed {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel", role: .cancel) { dismiss() }
+                        .disabled(model.isSaving)
+                }
             }
-            .buttonStyle(.plain)
-            .disabled(viewModel.isSaving)
         }
+        .task(id: model.metric) { await model.loadLatest(in: range, using: actions.load) }
     }
 
     @ViewBuilder
@@ -157,9 +148,16 @@ struct LogVitalView: View {
 
     private var lastReadingCard: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "info.circle")
-                .foregroundStyle(Color.themeExperienceAccent)
-                .padding(.top, 1)
+            Group {
+                if case .loading = viewModel.lastReading {
+                    LoadingStateView()
+                } else {
+                    Image(systemName: "clock.arrow.circlepath")
+                        .foregroundStyle(Color.themeCrimsonInk)
+                }
+            }
+            .frame(width: 36, height: 36)
+            .background(Color.themeGlassRose, in: .rect(cornerRadius: 11))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Last Reading")
                     .font(.subheadline.weight(.semibold))
@@ -167,11 +165,21 @@ struct LogVitalView: View {
                 Text(lastReadingDescription)
                     .font(.caption)
                     .foregroundStyle(Color.themeSecondaryText)
+
+                if case .failed = viewModel.lastReading {
+                    Button("Retry") {
+                        Task {
+                            guard case .failed = viewModel.lastReading else { return }
+                            await viewModel.loadLatest(in: range, using: actions.load)
+                        }
+                    }
+                    .font(.footnote.weight(.semibold))
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(16)
-        .background(Color.themeExperienceBackground, in: .rect(cornerRadius: 20))
+        .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: 20))
     }
 
     private var lastReadingDescription: String {
