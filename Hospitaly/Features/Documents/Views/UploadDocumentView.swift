@@ -10,6 +10,7 @@ import SwiftUI
 struct UploadDocumentView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var model: UploadDocumentViewModel
+    @State private var confirmsDiscard = false
     @State private var showsFileImporter = false
     @State private var reconciledIDs: Set<UUID>?
 
@@ -47,12 +48,24 @@ struct UploadDocumentView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
+                Button("Cancel") {
+                    if model.hasUnsavedChanges {
+                        confirmsDiscard = true
+                    } else {
+                        dismiss()
+                    }
+                }
                     .disabled(model.isSubmitting)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { submitBar }
-        .interactiveDismissDisabled(model.isSubmitting)
+        .interactiveDismissDisabled(model.isSubmitting || model.hasUnsavedChanges)
+        .confirmationDialog("Discard Changes?", isPresented: $confirmsDiscard, titleVisibility: .visible) {
+            Button("Discard Changes", role: .destructive) { dismiss() }
+            Button("Keep Editing", role: .cancel) {}
+        } message: {
+            Text("Your unsaved document changes will be lost.")
+        }
         .fileImporter(isPresented: $showsFileImporter, allowedContentTypes: UploadDocumentFile.allowedTypes) { result in
             Task { await model.selectFile(result) }
         }

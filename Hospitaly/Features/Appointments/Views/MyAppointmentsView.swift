@@ -14,17 +14,21 @@ struct MyAppointmentsView: View {
 
     @State private var viewModel: AppointmentsViewModel
     @State private var showsHistory = false
+    @State private var pendingAppointmentID: UUID?
+    @State private var showsMissingAppointment = false
     @State private var change: AppointmentPresentation?
 
     init(
         appointments: [Appointment],
         loadAppointments: (@MainActor () async throws -> [Appointment])? = nil,
         management: AppointmentManagement? = nil,
-        presenting: AppointmentPresentation? = nil
+        presenting: AppointmentPresentation? = nil,
+        opening appointmentID: UUID? = nil
     ) {
         self.loadAppointments = loadAppointments
         self.management = management
         _change = State(initialValue: presenting)
+        _pendingAppointmentID = State(initialValue: appointmentID)
         _viewModel = State(initialValue: AppointmentsViewModel(
             appointments: appointments, loadsFromAPI: loadAppointments != nil
         ))
@@ -90,6 +94,21 @@ struct MyAppointmentsView: View {
             if let loadAppointments {
                 await viewModel.load(using: loadAppointments)
             }
+        }
+        .onChange(of: viewModel.phase, initial: true) {
+            guard viewModel.phase == .loaded, let id = pendingAppointmentID else { return }
+            pendingAppointmentID = nil
+            if let appointment = viewModel.appointments.first(where: { $0.id == id }) {
+                showsHistory = !appointment.isUpcoming
+                change = .details(appointment)
+            } else {
+                showsMissingAppointment = true
+            }
+        }
+        .alert("Appointment Unavailable", isPresented: $showsMissingAppointment) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("This appointment is no longer in your appointment list.")
         }
         .sheet(item: $change) { change in
             NavigationStack {

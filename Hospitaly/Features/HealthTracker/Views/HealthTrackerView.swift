@@ -32,22 +32,24 @@ struct HealthTrackerView: View {
         .pullToRefresh(isEnabled: model.phase != .loading) { await model.load(using: actions.load) }
         .background { Theme.roseCanvas.ignoresSafeArea() }
         .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            Button {
-                showsLogEntry = true
-            } label: {
-                Label("Log Vitals", systemImage: "plus")
-                    .labelStyle(.iconOnly)
-                    .font(.title2.weight(.semibold))
-                    .foregroundStyle(Color.themeSurface)
-                    .frame(width: 54, height: 54)
-                    .background(Theme.crimsonGradient, in: Circle())
-                    .shadow(color: Color.themeVitalAccent.opacity(0.24), radius: 6, y: 3)
+            if model.phase != .loaded || !model.readings.isEmpty {
+                Button {
+                    showsLogEntry = true
+                } label: {
+                    Label("Log Vitals", systemImage: "plus")
+                        .labelStyle(.iconOnly)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(Color.themeSurface)
+                        .frame(width: 54, height: 54)
+                        .background(Theme.crimsonGradient, in: Circle())
+                        .shadow(color: Color.themeVitalAccent.opacity(0.24), radius: 6, y: 3)
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, Theme.contentInset)
+                .padding(.vertical, 10)
+                .frame(maxWidth: Theme.dashboardWidth, alignment: .trailing)
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
-            .padding(.trailing, Theme.contentInset)
-            .padding(.vertical, 10)
-            .frame(maxWidth: Theme.dashboardWidth, alignment: .trailing)
-            .frame(maxWidth: .infinity)
         }
         .navigationTitle("Health Tracker")
         .navigationBarTitleDisplayMode(.inline)

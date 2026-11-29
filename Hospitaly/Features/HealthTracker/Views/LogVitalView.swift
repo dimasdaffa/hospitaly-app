@@ -47,10 +47,15 @@ struct LogVitalView: View {
                         wheels
                     }
 
-                    Button(model.usesKeyboard ? "Use Wheel" : "Type a Value", action: model.toggleEntryMode)
-                        .buttonStyle(.plain)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.themeSecondaryText)
+                    Button(action: model.toggleEntryMode) {
+                        Text(model.usesKeyboard ? "Use Wheel" : "Type a Value")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.themeSecondaryText)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain)
                 }
                 .disabled(model.isSaving || model.saveUnconfirmed)
 

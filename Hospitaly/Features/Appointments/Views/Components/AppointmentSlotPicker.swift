@@ -30,11 +30,11 @@ struct AppointmentSlotPicker: View {
                 Spacer()
 
                 Button {
-                    showsCalendar = true
+                    withAnimation { showsCalendar.toggle() }
                 } label: {
                     HStack(spacing: 5) {
                         Text(ClinicDate.label(selectedDate, as: .dateTime.month(.abbreviated).year()))
-                        Image(systemName: "chevron.down")
+                        Image(systemName: showsCalendar ? "chevron.up" : "chevron.down")
                             .font(.caption.weight(.semibold))
                     }
                     .font(.subheadline.weight(.medium))
@@ -43,6 +43,13 @@ struct AppointmentSlotPicker: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+            }
+
+            if showsCalendar {
+                DatePicker("Schedule date", selection: $selectedDate, in: dateRange, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .environment(\.calendar, ClinicDate.calendar)
+                    .environment(\.timeZone, ClinicDate.calendar.timeZone)
             }
 
             ScrollViewReader { proxy in
@@ -80,23 +87,6 @@ struct AppointmentSlotPicker: View {
             if !afternoon.isEmpty {
                 slotSection("Afternoon", slots: afternoon)
             }
-        }
-        .sheet(isPresented: $showsCalendar) {
-            NavigationStack {
-                DatePicker("Schedule date", selection: $selectedDate, in: dateRange, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .environment(\.calendar, ClinicDate.calendar)
-                    .environment(\.timeZone, ClinicDate.calendar.timeZone)
-                    .padding()
-                    .navigationTitle("Choose a date")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showsCalendar = false }
-                        }
-                    }
-            }
-            .tint(Color.themePrimary)
         }
     }
 

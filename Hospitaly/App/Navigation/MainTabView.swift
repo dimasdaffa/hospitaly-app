@@ -10,7 +10,7 @@ import SwiftUI
 
 struct MainTabView: View {
     private enum HomeRoute: Hashable {
-        case appointments(AppointmentPresentation?)
+        case appointments(AppointmentPresentation?, appointmentID: UUID? = nil)
         case healthTracker, records, documents
     }
 
@@ -22,6 +22,7 @@ struct MainTabView: View {
     @State private var homePath = NavigationPath()
     @State private var demoAppointments = Appointment.samples
     @State private var isNotificationsPresented = false
+    @State private var notificationAppointmentID: UUID?
     @State private var notifications = NotificationsViewModel()
     @State private var inbox = InboxViewModel()
 
@@ -118,10 +119,10 @@ struct MainTabView: View {
     private func homeDestination(_ route: HomeRoute) -> some View {
         Group {
             switch route {
-            case .appointments(let presentation):
+            case .appointments(let presentation, let appointmentID):
                 MyAppointmentsView(
                     appointments: loadAppointments == nil ? demoAppointments : (presentation.map { [$0.appointment] } ?? []),
-                    loadAppointments: loadAppointments, management: appointmentManagement, presenting: presentation
+                    loadAppointments: loadAppointments, management: appointmentManagement, presenting: presentation, opening: appointmentID
                 )
             case .healthTracker:
                 if let healthTrackerActions {
@@ -156,12 +157,17 @@ struct MainTabView: View {
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
-        .sheet(isPresented: $isNotificationsPresented) {
+        .sheet(isPresented: $isNotificationsPresented, onDismiss: openNotificationAppointment) {
             if let loadNotifications, let markNotificationRead {
                 NavigationStack {
                     NotificationsView(
                         viewModel: notifications, loadNotifications: loadNotifications,
-                        markNotificationRead: markNotificationRead
+                        markNotificationRead: markNotificationRead,
+                        onOpenAppointment: { appointmentID in
+                            guard isNotificationsPresented else { return }
+                            notificationAppointmentID = appointmentID
+                            isNotificationsPresented = false
+                        }
                     )
                 }
                 .tint(Color.themePrimary)
@@ -197,6 +203,12 @@ struct MainTabView: View {
 
     private func openAppointments(presenting presentation: AppointmentPresentation? = nil) {
         homePath.append(HomeRoute.appointments(presentation))
+    }
+
+    private func openNotificationAppointment() {
+        guard let appointmentID = notificationAppointmentID else { return }
+        notificationAppointmentID = nil
+        homePath.append(HomeRoute.appointments(nil, appointmentID: appointmentID))
     }
 
     private func openFollowUp(_ doctor: Doctor) {

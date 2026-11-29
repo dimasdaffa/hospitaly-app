@@ -11,8 +11,6 @@ struct HelpCenterView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
-                header
-
                 ForEach(HelpTopic.faq, id: \.title) { section in
                     topicSection(section)
                 }
@@ -25,17 +23,6 @@ struct HelpCenterView: View {
         .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("Help Center")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private var header: some View {
-        Label("Frequently Asked Questions", systemImage: "questionmark.bubble")
-            .font(.title2.bold())
-            .foregroundStyle(Color.themeSurface)
-            .padding(20)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                CrimsonHeaderBackdrop().clipShape(.rect(cornerRadius: Theme.cardRadius))
-            }
     }
 
     private func topicSection(_ section: HelpTopic.FAQSection) -> some View {

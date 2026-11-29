@@ -51,49 +51,42 @@ struct ProfileView: View {
     var documents: DocumentsActions?
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: -Theme.heroOverlap) {
-                    identity
-                        .hospitalyPageHero(topInset: geometry.safeAreaInsets.top)
+        ScrollView {
+            VStack(spacing: 18) {
+                identity
+                    .padding(16)
+                    .hospitalyPanel()
 
-                    settingsContent
-                        .padding(.horizontal, Theme.contentInset)
-                        .frame(maxWidth: Theme.dashboardWidth)
-                        .padding(.bottom, 24)
-                }
+                settingsContent
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .scrollIndicators(.hidden)
-            .ignoresSafeArea(.container, edges: .top)
+            .padding(Theme.contentInset)
+            .frame(maxWidth: Theme.dashboardWidth)
+            .frame(maxWidth: .infinity)
         }
+        .scrollBounceBehavior(.basedOnSize)
         .background { Theme.roseCanvas.ignoresSafeArea() }
-        .toolbarVisibility(.hidden, for: .navigationBar)
+        .navigationTitle("Profile")
+        .navigationBarTitleDisplayMode(.large)
         .navigationDestination(for: Route.self, destination: destination)
     }
 
     private var identity: some View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 7) {
-                Text("Profile Settings")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(Color.themeSurface.opacity(0.86))
-
                 Text(profile.name)
-                    .font(.largeTitle.bold())
-                    .tracking(-0.8)
-                    .foregroundStyle(Color.themeSurface)
+                    .font(.title2.bold())
+                    .foregroundStyle(Color.themeText)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let patientNumber = profile.patientNumber {
                     Label("Patient ID #\(patientNumber)", systemImage: "person.text.rectangle")
                         .font(.footnote.weight(.medium))
-                        .foregroundStyle(Color.themeSurface.opacity(0.90))
+                        .foregroundStyle(Color.themeSecondaryText)
                 }
 
                 Text(profile.email)
                     .font(.footnote)
-                    .foregroundStyle(Color.themeSurface.opacity(0.86))
+                    .foregroundStyle(Color.themeSecondaryText)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 

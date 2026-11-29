@@ -29,6 +29,18 @@ struct DoctorSearchBar: View {
             .autocorrectionDisabled()
             .submitLabel(.search)
 
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Label("Clear Search", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(Color.themeSecondaryText)
+                        .frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+            }
+
             Menu {
                 Toggle("Favorites only", isOn: $favoritesOnly)
                 Toggle("Available only", isOn: $availableOnly)

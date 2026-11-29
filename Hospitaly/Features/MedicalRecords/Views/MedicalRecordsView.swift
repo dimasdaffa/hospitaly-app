@@ -16,9 +16,10 @@ struct MedicalRecordsView: View {
     var onChat: ((Doctor) -> Void)? = nil
 
     var body: some View {
+        @Bindable var model = model
+
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 16) {
-                searchBar
                 filters
                 content
             }
@@ -33,40 +34,13 @@ struct MedicalRecordsView: View {
         .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("Medical Records")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $model.query, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search medical records"
+        )
+        .autocorrectionDisabled()
         .navigationDestination(for: MedicalRecordEntry.Route.self, destination: destination)
         .task(id: loadAttempt) { await model.load(using: actions.loadHistory) }
-    }
-
-    private var searchBar: some View {
-        @Bindable var model = model
-
-        return HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.themeCrimsonInk)
-
-            TextField("Search medical records", text: $model.query)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .foregroundStyle(Color.themeText)
-
-            if !model.query.isEmpty {
-                Button {
-                    model.query = ""
-                } label: {
-                    Label("Clear Search", systemImage: "xmark.circle.fill")
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(Color.themeSecondaryText)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .font(.subheadline)
-        .padding(.leading, 16)
-        .padding(.trailing, 6)
-        .frame(minHeight: Theme.heroOverlap * 2)
-        .hospitalyGlassSurface(in: Capsule())
-        .environment(\.colorScheme, .light)
     }
 
     private var filters: some View {
@@ -123,7 +97,7 @@ struct MedicalRecordsView: View {
         } else if latest == nil && months.isEmpty {
             ContentUnavailableView(
                 "No Matching Records", systemImage: "magnifyingglass",
-                description: Text("Try a different keyword or select All Records.")
+                description: Text("Try a different keyword or select All.")
             )
         } else {
             if let latest {

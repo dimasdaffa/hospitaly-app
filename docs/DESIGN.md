@@ -9,7 +9,7 @@ The visual reference brings the next step into focus with a colored header, a pr
 | Token | Value or treatment | Use |
 | --- | --- | --- |
 | Primary crimson | `#DB143C` | Brand, action emphasis, and selection |
-| Hero gradient | `#510D2A` to `#B01B45` | Full-width headers on Home and Profile, plus focused panels inside pushed screens |
+| Hero gradient | `#510D2A` to `#B01B45` | Full-width header on Home, plus focused panels inside pushed screens |
 | Crimson ink | `#A31138` | Text and symbols on light rose surfaces |
 | Rose canvas | `#FFF8FB` with a soft `#F6E2EB` wash | Patient screen backgrounds |
 | Glass content | Thin material, a tint, a fine highlight, and a restrained shadow | Search, visit confirmation, charts, and other focal surfaces |
@@ -28,7 +28,7 @@ Full-width crimson headers extend their background into the exposed area when th
 ## Home layout and behavior
 
 1. The crimson header extends behind the status bar and Dynamic Island. The greeting, notification inbox, and Help Center controls sit below the top safe area.
-2. The next-appointment card shows the actual doctor, status, clinic date and time, and existing detail and reschedule actions. The page includes loading, empty, and recoverable error states.
+2. The next-appointment card shows the actual doctor, status, clinic date and time, and one tap target that opens Appointment Details. The page includes loading, empty, and recoverable error states.
 3. The search field overlaps the header edge and sends the entered doctor or specialty query to the existing directory.
 4. Care shortcuts open Appointments, Health Tracker, Medical Records, and Documents & BPJS. Icons and the first line of each label align at the top of the grid row. Labels can wrap, and the grid uses two columns at accessibility text sizes.
 5. Today’s Care Plan shows doses from Vapor in a horizontally scrolling row with light panels. The row leaves space around card shadows and keeps the first card aligned with the section title. Mark as Taken shows progress until Vapor confirms it.
@@ -46,13 +46,13 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 
 - My Appointments highlights the earliest future visit in Upcoming. Other visits and history use compact rows led by the clinic date and time. Patients open appointment details to reschedule or request cancellation.
 - The featured visit, details, forms, and confirmations share a crimson summary with a light panel for the date, time, location, and server reference and status when available. Details keep the reason and complaints in a separate panel. Reschedule and cancellation actions stay at the bottom of eligible details.
-- Reschedule displays the current visit before the replacement picker. The action bar shows the selected time before submission. The confirmation uses the returned time, reference, and status, including pending approval when applicable.
+- Reschedule displays the current visit before the replacement picker, with an inline calendar. The action bar shows the selected time before submission. The confirmation uses the returned time, reference, and status, including pending approval when applicable.
 - The cancellation form explains hospital review and makes the selected reason visible. Its confirmation shows the returned cancellation status. Both outcomes provide an action back to My Appointments.
-- The Home bell opens Notifications. A crimson summary shows the unread count, and each card puts the appointment outcome and clinic timestamp first. Unread cards offer Mark as read. The full appointment reference is available in an expandable section.
+- The Home bell opens Notifications. A crimson summary shows the unread count, and each card puts the appointment outcome and clinic timestamp first. An unread dot marks new items. Tapping an item marks it as read and opens the related appointment from My Appointments.
 
 ## Medical records
 
-- Medical Records places a glass search field and record type filter under its system navigation title. The Last Visit card highlights the diagnosis, date, and clinician when available. The remaining records are grouped by month, with a label and icon for each record type.
+- Medical Records uses system search and a record type filter. The Last Visit card highlights the diagnosis, date, and clinician when available. The remaining records are grouped by month, with a label and icon for each record type.
 - Diagnosis Details puts the diagnosis, reported severity, and symptoms first. The care provider, medicines, notes, and attachments follow in light panels. Book Follow-up and Chat Doctor stay in the bottom action bar when available.
 - Lab Results shows any published alert above the result panels. Measurements show their values, units, reference ranges, and reported statuses. Download PDF stays at the bottom when the report has a file.
 
@@ -68,7 +68,7 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 - Documents and BPJS places the upload action first and groups insurance and recent files into readable rows with download and management actions. Upload and Edit Document show the file in a crimson picker, metadata in a glass form section, and categories in an adaptive grid. History uses separate glass groups for active and deleted files.
 - Messages uses the system large navigation title, a New Message toolbar action, and system search. Inset inbox cards have a disclosure chevron and crimson unread badges. Conversation threads use light incoming bubbles and crimson outgoing bubbles.
 - New Message uses an inline system title, Cancel, and system search. Search matches doctor names and specialties. Selecting a doctor opens a conversation with their linked account.
-- Profile combines the patient's identity and editable portrait in a full-width header. Account settings share one glass panel. Photo editing and password settings use crimson focal panels, and notification preferences use a glass settings card.
+- Profile uses the system large navigation title. The patient's identity and editable portrait appear in a panel below it. Account settings share one glass panel. Photo editing and password settings use crimson focal panels, and notification preferences use a glass settings card.
 - Help Center groups bundled English FAQs into expandable sections by patient task. The answers are available offline.
 - Sign In and Sign Up pair a centered Hospitaly icon and the dashboard’s full-width crimson header with an overlapping glass form. The footer switches between forms. Sign Up keeps field labels visible while typing, and confirmed registration returns to Sign In with the email and password filled in.
 

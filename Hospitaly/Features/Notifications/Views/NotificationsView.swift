@@ -15,6 +15,8 @@ struct NotificationsView: View {
     let loadNotifications: @MainActor () async throws -> [PatientNotification]
     let markNotificationRead: @MainActor (UUID) async throws -> Void
 
+    var onOpenAppointment: ((UUID) -> Void)? = nil
+
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 14) {
@@ -129,91 +131,60 @@ struct NotificationsView: View {
     private func row(_ notification: PatientNotification) -> some View {
         let display = presentation(for: notification.type)
 
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
+        return Button {
+            Task {
+                if notification.isUnread {
+                    await viewModel.markRead(notification.id, using: markNotificationRead)
+                }
+                onOpenAppointment?(notification.appointmentId)
+            }
+        } label: {
+            HStack(alignment: .center, spacing: 12) {
                 Image(systemName: display.symbol)
                     .font(.headline)
                     .foregroundStyle(display.accent)
                     .frame(width: 44, height: 44)
                     .background(display.accent.opacity(0.10), in: .rect(cornerRadius: 14))
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text(display.title)
                         .font(.headline)
                         .foregroundStyle(Color.themeText)
 
+                    Text(display.message)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.themeSecondaryText)
+
                     if let date = notification.createdAt {
-                        Text(ClinicDate.label(date, as: .dateTime.month(.abbreviated).day().year().hour().minute()))
+                        Text(ClinicDate.label(date, as: .dateTime.month(.abbreviated).day().hour().minute()))
                             .font(.caption)
                             .foregroundStyle(Color.themeSecondaryText)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                if notification.isUnread {
-                    Text("Unread")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Color.themeCrimsonInk)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .background(Color.themeGlassRose, in: Capsule())
-                }
-            }
-
-            Text(display.message)
-                .font(.subheadline)
-                .foregroundStyle(Color.themeSecondaryText)
-
-            if notification.isUnread {
-                Button {
-                    Task { await viewModel.markRead(notification.id, using: markNotificationRead) }
-                } label: {
-                    HStack(spacing: 6) {
-                        if viewModel.markingReadID == notification.id {
-                            LoadingStateView()
-                            Text("Marking as read…")
-                        } else {
-                            Image(systemName: "checkmark")
-                            Text("Mark as read")
-                        }
+                if viewModel.markingReadID == notification.id {
+                    LoadingStateView()
+                } else {
+                    if notification.isUnread {
+                        Circle()
+                            .fill(Color.themePrimary)
+                            .frame(width: 8, height: 8)
                     }
-                    .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+
+                    if onOpenAppointment != nil {
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Color.themeSecondaryText)
+                    }
                 }
-                .buttonStyle(.bordered)
-                .tint(Color.themeCrimsonInk)
-                .disabled(viewModel.phase == .loading || viewModel.markingReadID != nil)
             }
-
-            Divider()
-
-            DisclosureGroup {
-                Text("REF-\(notification.appointmentId.uuidString)")
-                    .font(.caption.monospaced())
-                    .foregroundStyle(Color.themeSecondaryText)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.top, 6)
-            } label: {
-                Text("Appointment Reference")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.themeSecondaryText)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .tint(Color.themeCrimsonInk)
+            .padding(16)
+            .contentShape(.rect)
         }
-        .padding(16)
+        .buttonStyle(.plain)
         .hospitalyPanel()
-        .overlay {
-            if notification.isUnread {
-                RoundedRectangle(cornerRadius: Theme.cardRadius)
-                    .strokeBorder(Color.themeGlassRose)
-                    .allowsHitTesting(false)
-            }
-        }
+        .disabled(viewModel.phase == .loading || viewModel.markingReadID != nil)
     }
 
     private func presentation(

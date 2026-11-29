@@ -11,6 +11,7 @@ struct CarePlanView: View {
     let viewModel: CarePlanViewModel
     let onRetry: () -> Void
     let onMarkTaken: (CarePlanEntry) -> Void
+    var showsLoadingIndicator = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -21,9 +22,11 @@ struct CarePlanView: View {
 
             switch viewModel.phase {
             case .loading:
-                LoadingStateView("Loading care plan…")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
+                if showsLoadingIndicator {
+                    LoadingStateView("Loading care plan…")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 24)
+                }
             case .failed(let message):
                 ContentUnavailableView {
                     Label("Couldn’t Load Care Plan", systemImage: "exclamationmark.circle")

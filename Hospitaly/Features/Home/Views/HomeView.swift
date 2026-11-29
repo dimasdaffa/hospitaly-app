@@ -158,17 +158,20 @@ struct HomeView: View {
     private var appointmentContent: some View {
         switch viewModel.phase {
         case .loading:
-            LoadingStateView("Loading appointments…", showsLightBackdrop: true)
-                .tint(.themeSurface)
-                .foregroundStyle(Color.themeSurface)
-                .frame(maxWidth: .infinity, minHeight: 125)
-                .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius), tone: .crimson)
+            Group {
+                if !isPullRefreshing {
+                    LoadingStateView("Loading appointments…", showsLightBackdrop: true)
+                        .tint(.themeSurface)
+                        .foregroundStyle(Color.themeSurface)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 125)
+            .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius), tone: .crimson)
         case .loaded(let appointment):
             if let appointment {
                 HomeAppointmentCardView(
                     appointment: appointment,
-                    onDetails: { onOpenAppointment(.details(appointment)) },
-                    onReschedule: appointment.canBeChanged ? { onOpenAppointment(.reschedule(appointment)) } : nil
+                    onDetails: { onOpenAppointment(.details(appointment)) }
                 )
             } else {
                 appointmentState(
@@ -228,7 +231,8 @@ struct HomeView: View {
                     onRetry: { Task { await carePlan.load(using: carePlanActions.load) } },
                     onMarkTaken: { entry in
                         Task { await carePlan.markTaken(entry, using: carePlanActions.markTaken) }
-                    }
+                    },
+                    showsLoadingIndicator: !isPullRefreshing
                 )
             }
         }
