@@ -9,7 +9,6 @@ import SwiftUI
 
 struct MessageDoctorPickerView: View {
     @Environment(\.dismiss) private var dismiss
-    @FocusState private var isSearching: Bool
     @State private var peers: [MessagePeer] = []
     @State private var phase = InboxViewModel.Phase.loading
     @State private var query = ""
@@ -22,13 +21,6 @@ struct MessageDoctorPickerView: View {
     var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 12) {
-                VStack(spacing: -Theme.heroOverlap) {
-                    header
-                    searchBar
-                        .padding(.horizontal, 14)
-                }
-                .padding(.bottom, 6)
-
                 content
             }
             .padding(Theme.contentInset)
@@ -39,57 +31,17 @@ struct MessageDoctorPickerView: View {
         .background { Theme.roseCanvas.ignoresSafeArea() }
         .navigationTitle("New Message")
         .navigationBarTitleDisplayMode(.inline)
+        .searchable(
+            text: $query, placement: .navigationBarDrawer(displayMode: .always),
+            prompt: "Search doctor or specialty"
+        )
+        .autocorrectionDisabled()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { dismiss() }
             }
         }
         .task(id: retry) { await load() }
-    }
-
-    private var header: some View {
-        Label("Choose a Doctor", systemImage: "square.and.pencil")
-            .font(.title2.bold())
-            .foregroundStyle(Color.themeSurface)
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, Theme.heroOverlap + 18)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background {
-                CrimsonHeaderBackdrop().clipShape(.rect(cornerRadius: Theme.cardRadius))
-            }
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(Color.themeCrimsonInk)
-
-            TextField("Search doctor or specialty", text: $query)
-                .autocorrectionDisabled()
-                .submitLabel(.search)
-                .focused($isSearching)
-                .onSubmit { isSearching = false }
-                .foregroundStyle(Color.themeText)
-
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                } label: {
-                    Label("Clear Search", systemImage: "xmark.circle.fill")
-                        .labelStyle(.iconOnly)
-                        .foregroundStyle(Color.themeSecondaryText)
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .font(.subheadline)
-        .padding(.leading, 16)
-        .padding(.trailing, 6)
-        .frame(minHeight: Theme.heroOverlap * 2)
-        .hospitalyGlassSurface(in: Capsule())
-        .environment(\.colorScheme, .light)
     }
 
     @ViewBuilder
@@ -129,6 +81,10 @@ struct MessageDoctorPickerView: View {
         } else if matches.isEmpty {
             ContentUnavailableView.search(text: term)
         } else {
+            Text("Choose a Doctor")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.themeSecondaryText)
+
             ForEach(matches) { peer in
                 doctorRow(peer)
             }
@@ -157,7 +113,7 @@ struct MessageDoctorPickerView: View {
 
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Color.themeCrimsonInk)
+                    .foregroundStyle(Color.themeSecondaryText)
             }
             .padding(14)
             .hospitalyPanel(cornerRadius: 20)

@@ -56,6 +56,10 @@ struct ConversationRow: View {
                     }
                 }
             }
+
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.themeSecondaryText)
         }
         .padding(14)
         .hospitalyPanel(cornerRadius: 20)

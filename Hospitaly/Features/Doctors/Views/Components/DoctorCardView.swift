@@ -13,9 +13,21 @@ struct DoctorCardView: View {
     var isSavingFavorite = false
     var isFavoriteDisabled = false
     let onFavorite: () -> Void
-    let onOpenDoctor: () -> Void
 
     var body: some View {
+        NavigationLink(value: DoctorRoute.detail(doctor)) {
+            cardContent
+                .padding(14)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+            favoriteButton.padding(14)
+        }
+        .hospitalyPanel()
+    }
+
+    private var cardContent: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 DoctorAvatarView(doctor: doctor, size: 72, height: 80, showsAvailability: false)
@@ -36,16 +48,15 @@ struct DoctorCardView: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-
-                favoriteButton
             }
+            .padding(.trailing, 56)
 
             DoctorCardMetricsView(doctor: doctor)
 
-            availabilityBand
+            Divider()
+
+            availabilityRow
         }
-        .padding(14)
-        .hospitalyPanel()
     }
 
     private var favoriteButton: some View {
@@ -70,7 +81,7 @@ struct DoctorCardView: View {
         .disabled(isSavingFavorite || isFavoriteDisabled)
     }
 
-    private var availabilityBand: some View {
+    private var availabilityRow: some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Label(
@@ -86,33 +97,28 @@ struct DoctorCardView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Button(action: onOpenDoctor) {
-                HStack(spacing: 6) {
-                    Text(doctor.isAvailable ? "Book" : "Details")
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(doctor.isAvailable ? Color.themeSurface : Color.themeCrimsonInk)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(doctor.isAvailable ? Color.themeCrimsonInk : Color.themeSurface, in: Capsule())
-            }
-            .buttonStyle(.plain)
+            Image(systemName: "chevron.right")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(Color.themeSecondaryText)
         }
-        .padding(.leading, 12)
-        .padding(.trailing, 6)
-        .padding(.vertical, 6)
-        .background(Color.themeGlassRose.opacity(0.65), in: .rect(cornerRadius: 18))
     }
 }
 
 #Preview {
-    VStack(spacing: 16) {
-        ForEach(Doctor.samples) { doctor in
-            DoctorCardView(doctor: doctor, isFavorite: false, onFavorite: {}, onOpenDoctor: {})
+    NavigationStack {
+        ScrollView {
+            VStack(spacing: 16) {
+                ForEach(Doctor.samples) { doctor in
+                    DoctorCardView(doctor: doctor, isFavorite: false, onFavorite: {})
+                }
+            }
+            .padding()
+        }
+        .background(Theme.roseCanvas)
+        .navigationDestination(for: DoctorRoute.self) { route in
+            if case .detail(let doctor) = route {
+                Text(doctor.name)
+            }
         }
     }
-    .padding()
-    .background(Theme.roseCanvas)
 }

@@ -9,7 +9,7 @@ The visual reference brings the next step into focus with a colored header, a pr
 | Token | Value or treatment | Use |
 | --- | --- | --- |
 | Primary crimson | `#DB143C` | Brand, action emphasis, and selection |
-| Hero gradient | `#510D2A` to `#B01B45` | Full-width headers on Home, Doctors, Profile, and Messages, plus focused panels inside pushed screens |
+| Hero gradient | `#510D2A` to `#B01B45` | Full-width headers on Home and Profile, plus focused panels inside pushed screens |
 | Crimson ink | `#A31138` | Text and symbols on light rose surfaces |
 | Rose canvas | `#FFF8FB` with a soft `#F6E2EB` wash | Patient screen backgrounds |
 | Glass content | Thin material, a tint, a fine highlight, and a restrained shadow | Search, visit confirmation, charts, and other focal surfaces |
@@ -64,10 +64,10 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 
 ## Other patient screens
 
-- Our Specialists places the title and appointment shortcut in the crimson hero. A glass search field overlaps its lower edge, followed by specialty chips and the result count. Doctor cards show ratings and experience on one line when possible, with a rose booking strip that groups availability and the action.
+- Our Specialists uses the system large navigation title and a My Appointments toolbar action. A glass search field sits above the specialty chips and result count. Every doctor card uses one disclosure chevron and opens Doctor Details, where patients can choose an available slot. Availability is shown below a divider, and the favorite button works independently of card navigation.
 - Documents and BPJS places the upload action first and groups insurance and recent files into readable rows with download and management actions. Upload and Edit Document show the file in a crimson picker, metadata in a glass form section, and categories in an adaptive grid. History uses separate glass groups for active and deleted files.
-- Messages uses a crimson title, a glass compose button, an overlapping search field, and inset inbox cards. Conversation threads use light incoming bubbles and crimson outgoing bubbles.
-- New Message places a glass search field across the bottom of its crimson header. Search matches doctor names and specialties. Each doctor card opens a conversation with the selected doctor's linked account.
+- Messages uses the system large navigation title, a New Message toolbar action, and system search. Inset inbox cards have a disclosure chevron and crimson unread badges. Conversation threads use light incoming bubbles and crimson outgoing bubbles.
+- New Message uses an inline system title, Cancel, and system search. Search matches doctor names and specialties. Selecting a doctor opens a conversation with their linked account.
 - Profile combines the patient's identity and editable portrait in a full-width header. Account settings share one glass panel. Photo editing and password settings use crimson focal panels, and notification preferences use a glass settings card.
 - Help Center displays three bundled FAQ topics in expandable reading panels, including offline.
 - Sign In and Sign Up pair a centered Hospitaly icon and the dashboard’s full-width crimson header with an overlapping glass form. The footer switches between forms. Sign Up keeps field labels visible while typing, and confirmed registration returns to Sign In with the email and password filled in.

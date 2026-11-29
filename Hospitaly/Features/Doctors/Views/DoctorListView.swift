@@ -30,7 +30,16 @@ struct DoctorListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             directory
-                .toolbarVisibility(.hidden, for: .navigationBar)
+                .navigationTitle("Our Specialists")
+                .navigationBarTitleDisplayMode(.large)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("My Appointments", systemImage: "calendar.badge.clock") {
+                            path.append(.appointments(seed: nil))
+                        }
+                        .labelStyle(.iconOnly)
+                    }
+                }
                 .navigationDestination(for: DoctorRoute.self, destination: destination)
         }
         .tint(Color.themePrimary)
@@ -74,63 +83,33 @@ struct DoctorListView: View {
     }
 
     private var directory: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                VStack(spacing: -Theme.heroOverlap) {
-                    directoryHeader
-                        .hospitalyPageHero(topInset: geometry.safeAreaInsets.top)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                DoctorSearchBar(
+                    searchText: $viewModel.searchText,
+                    favoritesOnly: $viewModel.favoritesOnly,
+                    availableOnly: $viewModel.availableOnly
+                )
+                .padding(.horizontal, Theme.contentInset)
 
-                    VStack(alignment: .leading, spacing: 16) {
-                        DoctorSearchBar(
-                            searchText: $viewModel.searchText,
-                            favoritesOnly: $viewModel.favoritesOnly,
-                            availableOnly: $viewModel.availableOnly
-                        )
-                        .padding(.horizontal, Theme.contentInset)
+                DoctorSpecialtyFilters(
+                    specialties: viewModel.specialties,
+                    selection: $viewModel.selectedSpecialty
+                )
 
-                        DoctorSpecialtyFilters(
-                            specialties: viewModel.specialties,
-                            selection: $viewModel.selectedSpecialty
-                        )
-
-                        directoryContent
-                            .padding(.horizontal, Theme.contentInset)
-                    }
-                    .frame(maxWidth: Theme.dashboardWidth)
-                    .padding(.bottom, 24)
-                }
+                directoryContent
+                    .padding(.horizontal, Theme.contentInset)
             }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .pullToRefresh(isEnabled: viewModel.phase != .loading) {
-                await viewModel.load(using: loadDoctors)
-            }
-            .ignoresSafeArea(.container, edges: .top)
+            .frame(maxWidth: Theme.dashboardWidth)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .pullToRefresh(isEnabled: viewModel.phase != .loading) {
+            await viewModel.load(using: loadDoctors)
         }
         .background { Theme.roseCanvas.ignoresSafeArea() }
-    }
-
-    private var directoryHeader: some View {
-        HStack(spacing: 12) {
-            Text("Our Specialists")
-                .font(.largeTitle.bold())
-                .tracking(-0.8)
-                .foregroundStyle(Color.themeSurface)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            Button {
-                path.append(.appointments(seed: nil))
-            } label: {
-                Label("My Appointments", systemImage: "calendar.badge.clock")
-                    .labelStyle(.iconOnly)
-                    .font(.headline)
-                    .foregroundStyle(Color.themeSurface)
-                    .frame(width: 44, height: 44)
-                    .glassEffect(.regular.tint(Color.themeCrimsonDeep.opacity(0.35)).interactive(), in: Circle())
-                    .environment(\.colorScheme, .dark)
-            }
-            .buttonStyle(.plain)
-        }
     }
 
     @ViewBuilder
@@ -197,8 +176,7 @@ struct DoctorListView: View {
                         isFavoriteDisabled: viewModel.phase == .loading,
                         onFavorite: {
                             Task { await viewModel.toggleFavorite(doctor.id, using: setFavorite) }
-                        },
-                        onOpenDoctor: { path.append(.detail(doctor)) }
+                        }
                     )
                 }
             }
