@@ -71,6 +71,7 @@ Hospitaly/                                  # iOS repository root
 │   │   │   │   ├── LoginViewModel.swift     # Login form and registration handoff
 │   │   │   │   └── RegisterViewModel.swift  # Account creation validation and request feedback
 │   │   │   └── Views/
+│   │   │       ├── AuthLayout.swift         # Shared crimson header and glass form
 │   │   │       ├── LoginView.swift          # Patient sign-in form
 │   │   │       └── RegisterView.swift       # Patient registration form
 │   │   ├── Profile/
@@ -256,7 +257,7 @@ Hospitaly/                                  # iOS repository root
 | --- | --- | --- |
 | Sign in and restore the session | [RootView.swift](../Hospitaly/App/RootView.swift) | [SessionStore.swift](../Hospitaly/App/SessionStore.swift) owns sign-in, the loaded profile, and Keychain restoration. [LoginViewModel.swift](../Hospitaly/Features/Auth/ViewModels/LoginViewModel.swift) owns the form state and request feedback. |
 | Edit the patient profile and account settings | [ProfileView.swift](../Hospitaly/Features/Profile/Views/ProfileView.swift) | [ProfileViewModel.swift](../Hospitaly/Features/Profile/ViewModels/ProfileViewModel.swift) builds biodata and photo changes. [SessionStore.swift](../Hospitaly/App/SessionStore.swift) applies the confirmed profile across tabs, changes passwords, and clears the token at logout. Settings also link to documents, appointment notification preferences, and Help Center. |
-| Create a patient account | Create Patient Account in [LoginView.swift](../Hospitaly/Features/Auth/Views/LoginView.swift) | [RegisterViewModel.swift](../Hospitaly/Features/Auth/ViewModels/RegisterViewModel.swift) validates the form and hands the registered email back to sign-in after Vapor confirms creation. |
+| Create a patient account | Sign Up in [LoginView.swift](../Hospitaly/Features/Auth/Views/LoginView.swift) switches the visible auth form through local state. | [RegisterViewModel.swift](../Hospitaly/Features/Auth/ViewModels/RegisterViewModel.swift) validates the form. After Vapor confirms creation, the email and submitted password populate Sign In in memory. The patient submits Sign In separately. |
 | Switch main sections | System tab bar in [MainTabView.swift](../Hospitaly/App/Navigation/MainTabView.swift) | `TabView` preserves each tab's navigation path and shows the inbox unread count on Chat. |
 | Navigate Doctors | Doctors tab, Find a Doctor, or doctor search on [HomeView.swift](../Hospitaly/Features/Home/Views/HomeView.swift) | [DoctorListView.swift](../Hospitaly/Features/Doctors/Views/DoctorListView.swift) uses the shared path to open details, booking, confirmation, and appointments. |
 | Load, search, filter, and favorite doctors | [DoctorListView.swift](../Hospitaly/Features/Doctors/Views/DoctorListView.swift) | [DoctorService.swift](../Hospitaly/Features/Doctors/Services/DoctorService.swift) reads and writes favorites in Vapor. [DoctorListViewModel.swift](../Hospitaly/Features/Doctors/ViewModels/DoctorListViewModel.swift) owns loading, filters, and the confirmed favorite state. |

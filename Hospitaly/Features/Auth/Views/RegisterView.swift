@@ -12,52 +12,33 @@ struct RegisterView: View {
         case name, email, password, confirmation
     }
 
-    @Environment(\.dismiss) private var dismiss
     @FocusState private var focusedField: Field?
     @State private var model = RegisterViewModel()
 
     let onRegister: @MainActor (RegisterRequest) async throws -> String
-    let onRegistered: (String) -> Void
+    let onReturnToSignIn: () -> Void
+    let onRegistered: (LoginRequest) -> Void
 
     var body: some View {
-        ScrollView {
+        AuthLayout(title: "Create your account", subtitle: "Register for access to Hospitaly’s patient services.") {
             VStack(alignment: .leading, spacing: 18) {
-                header
-                fields
-                    .disabled(model.isSubmitting)
-            }
-            .padding(Theme.contentInset)
-            .frame(maxWidth: Theme.dashboardWidth)
-            .frame(maxWidth: .infinity)
-        }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
-        .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("Register")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button("Cancel") { dismiss() }
-                    .disabled(model.isSubmitting)
-            }
-        }
-        .interactiveDismissDisabled(model.isSubmitting)
-        .safeAreaInset(edge: .bottom, spacing: 0) { actionBar }
-    }
+                Text("Sign Up")
+                    .font(.title2.bold())
+                fields.disabled(model.isSubmitting)
+                submitButton
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            Label("RS Permata Sehat", systemImage: "cross.case.fill")
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Color.themeSurface.opacity(0.88))
-
-            Text("Create Patient Account")
-                .font(.title.bold())
-                .foregroundStyle(Color.themeSurface)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            CrimsonHeaderBackdrop().clipShape(.rect(cornerRadius: Theme.cardRadius))
+                HStack(spacing: 6) {
+                    Text("Already have an account?")
+                        .foregroundStyle(Color.themeSecondaryText)
+                    Button("Sign In", action: onReturnToSignIn)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(Color.themeCrimsonInk)
+                        .frame(minHeight: 44)
+                }
+                .font(.subheadline)
+                .frame(maxWidth: .infinity)
+                .disabled(model.isSubmitting)
+            }
         }
     }
 
@@ -65,14 +46,14 @@ struct RegisterView: View {
         @Bindable var model = model
 
         return VStack(alignment: .leading, spacing: 16) {
-            field("Full Name", focus: .name) {
+            field("Full Name", symbol: "person", focus: .name) {
                 TextField("Full Name", text: $model.name, prompt: Text(""))
                     .textContentType(.name)
                     .submitLabel(.next)
                     .onSubmit { focusedField = .email }
             }
 
-            field("Email", focus: .email) {
+            field("Email", symbol: "envelope", focus: .email) {
                 TextField("Email", text: $model.email, prompt: Text("name@example.com"))
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
@@ -83,7 +64,7 @@ struct RegisterView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                field("Password", focus: .password) {
+                field("Password", symbol: "lock", focus: .password) {
                     SecureField("Password", text: $model.password, prompt: Text(""))
                         .textContentType(.newPassword)
                         .submitLabel(.next)
@@ -95,7 +76,7 @@ struct RegisterView: View {
                     .foregroundStyle(Color.themeSecondaryText)
             }
 
-            field("Confirm Password", focus: .confirmation) {
+            field("Confirm Password", symbol: "lock", focus: .confirmation) {
                 SecureField("Confirm Password", text: $model.confirmation, prompt: Text(""))
                     .textContentType(.newPassword)
                     .submitLabel(.go)
@@ -111,13 +92,10 @@ struct RegisterView: View {
                     .background(Color.themeGlassRose, in: .rect(cornerRadius: 12))
             }
         }
-        .padding(16)
-        .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
-        .environment(\.colorScheme, .light)
     }
 
     private func field<Control: View>(
-        _ title: LocalizedStringKey, focus: Field, @ViewBuilder control: () -> Control
+        _ title: LocalizedStringKey, symbol: String, focus: Field, @ViewBuilder control: () -> Control
     ) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
@@ -126,30 +104,16 @@ struct RegisterView: View {
 
             control()
                 .focused($focusedField, equals: focus)
-                .textFieldStyle(.plain)
-                .foregroundStyle(Color.themeText)
-                .padding(.horizontal, 14)
-                .frame(minHeight: 48)
-                .background(Color.themeGlassCanvas, in: .rect(cornerRadius: 12))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12)
-                        .strokeBorder(focusedField == focus ? Color.themeCrimsonInk : Color.themeOutline)
-                        .allowsHitTesting(false)
-                }
+                .hospitalyAuthField(symbol: symbol, isFocused: focusedField == focus)
         }
     }
 
-    private var actionBar: some View {
+    private var submitButton: some View {
         PrimaryActionButton(
             title: model.isSubmitting ? "Creating Account…" : "Create Account",
-            icon: "arrow.right", isLoading: model.isSubmitting, action: register
+            icon: "arrow.right", cornerRadius: 27, isLoading: model.isSubmitting, action: register
         )
         .disabled(!model.canRegister)
-        .padding(.horizontal, Theme.contentInset)
-        .padding(.vertical, 10)
-        .frame(maxWidth: Theme.dashboardWidth)
-        .frame(maxWidth: .infinity)
-        .hospitalyActionBar()
     }
 
     private var registrationMessage: String? {
@@ -166,22 +130,19 @@ struct RegisterView: View {
         focusedField = nil
 
         Task {
-            if let email = await model.register(using: onRegister) {
-                onRegistered(email)
-                dismiss()
+            if let credentials = await model.register(using: onRegister) {
+                onRegistered(credentials)
             }
         }
     }
 }
 
 #Preview {
-    NavigationStack {
-        RegisterView(onRegister: { $0.email }, onRegistered: { _ in })
-    }
+    RegisterView(onRegister: { $0.email }, onReturnToSignIn: {}, onRegistered: { _ in })
 }
 
 #Preview("Email Already Registered") {
-    NavigationStack {
-        RegisterView(onRegister: { _ in throw APIError.httpStatus(409) }, onRegistered: { _ in })
-    }
+    RegisterView(
+        onRegister: { _ in throw APIError.httpStatus(409) }, onReturnToSignIn: {}, onRegistered: { _ in }
+    )
 }

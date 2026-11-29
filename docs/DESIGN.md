@@ -70,7 +70,7 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 - New Message places a glass search field across the bottom of its crimson header. Search matches doctor names and specialties. Each doctor card opens a conversation with the selected doctor's linked account.
 - Profile combines the patient's identity and editable portrait in a full-width header. Account settings share one glass panel. Photo editing and password settings use crimson focal panels, and notification preferences use a glass settings card.
 - Help Center displays three bundled FAQ topics in expandable reading panels, including offline.
-- Register pairs a crimson hospital header with a glass form. Field labels stay visible while typing, and the action bar shows submission progress. A confirmed registration returns to sign-in with the registered email filled in.
+- Sign In and Sign Up pair a centered Hospitaly icon and the dashboard’s full-width crimson header with an overlapping glass form. The footer switches between forms. Sign Up keeps field labels visible while typing, and confirmed registration returns to Sign In with the email and password filled in.
 
 ## Main navigation
 

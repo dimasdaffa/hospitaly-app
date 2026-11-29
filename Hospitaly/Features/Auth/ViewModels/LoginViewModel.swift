@@ -23,9 +23,9 @@ final class LoginViewModel {
             && !password.isEmpty && !isSigningIn
     }
 
-    func useRegisteredEmail(_ email: String) {
-        self.email = email
-        password = ""
+    func useRegisteredCredentials(_ credentials: LoginRequest) {
+        email = credentials.email
+        password = credentials.password
         errorMessage = nil
     }
 
