@@ -12,8 +12,33 @@ struct DoctorService {
 
     func list(token: String) async throws -> [Doctor] {
         let response: [DoctorResponse] = try await client.get("api/doctors", token: token)
-        let now = Date.now
+        return directoryDoctors(response)
+    }
 
+    func directory(page: Int, filters: DoctorDirectoryFilters, token: String) async throws -> DoctorDirectoryPage {
+        struct Response: Decodable {
+            let doctors: [DoctorResponse]
+            let total: Int
+            let specialties: [String]
+        }
+
+        var query = [
+            URLQueryItem(name: "page", value: String(page)),
+            URLQueryItem(name: "limit", value: String(DoctorDirectoryPage.size)),
+        ]
+        if !filters.search.isEmpty { query.append(.init(name: "q", value: filters.search)) }
+        if let specialty = filters.specialty { query.append(.init(name: "specialty", value: specialty)) }
+        if filters.favoritesOnly { query.append(.init(name: "favorites", value: "true")) }
+        if filters.availableOnly { query.append(.init(name: "available", value: "true")) }
+
+        let response: Response = try await client.get("api/doctors/directory", token: token, query: query)
+        return DoctorDirectoryPage(
+            doctors: directoryDoctors(response.doctors), total: response.total, specialties: response.specialties
+        )
+    }
+
+    private func directoryDoctors(_ response: [DoctorResponse]) -> [Doctor] {
+        let now = Date.now
         return response.map { doctor in
             let next = doctor.nextAvailable.flatMap { slot -> String? in
                 guard slot.available, let start = ClinicDate.date(day: slot.date, time: slot.time),

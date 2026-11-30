@@ -29,6 +29,7 @@ struct MainTabView: View {
     let profile: UserProfile
     let onSignOut: @MainActor () throws -> Void
     let loadDoctors: @MainActor () async throws -> [Doctor]
+    let loadDoctorDirectory: @MainActor (Int, DoctorDirectoryFilters) async throws -> DoctorDirectoryPage
     var loadDoctorDetails: (@MainActor (String, ClosedRange<Date>) async throws -> DoctorDetailData)? = nil
     var setFavorite: (@MainActor (String, Bool) async throws -> Void)? = nil
     var loadAppointments: (@MainActor () async throws -> [Appointment])? = nil
@@ -67,7 +68,7 @@ struct MainTabView: View {
             Tab(MainTab.doctors.title, systemImage: MainTab.doctors.symbol, value: MainTab.doctors) {
                 DoctorListView(
                     path: $doctorPath, demoAppointments: $demoAppointments,
-                    loadDoctors: loadDoctors, loadDoctorDetails: loadDoctorDetails,
+                    loadDirectory: loadDoctorDirectory, loadDoctorDetails: loadDoctorDetails,
                     setFavorite: setFavorite,
                     loadAppointments: loadAppointments, bookAppointment: bookAppointment,
                     appointmentManagement: appointmentManagement,
@@ -245,6 +246,9 @@ struct MainTabView: View {
         ),
         onSignOut: {},
         loadDoctors: { [.messageSample] + Doctor.samples.dropFirst() },
+        loadDoctorDirectory: { page, filters in
+            DoctorListViewModel.previewPage(Doctor.samples, page: page, filters: filters)
+        },
         appointmentManagement: .preview,
         loadNotifications: { [.sample] },
         markNotificationRead: { _ in },

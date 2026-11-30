@@ -45,3 +45,18 @@ struct DoctorResponse: Decodable, Sendable {
 
     var messagingUserId: UUID? { userId ?? user?.id }
 }
+
+struct DoctorDirectoryFilters: Equatable {
+    let search: String
+    let specialty: String?
+    let favoritesOnly: Bool
+    let availableOnly: Bool
+}
+
+struct DoctorDirectoryPage {
+    static let size = 10
+
+    let doctors: [Doctor]
+    let total: Int
+    let specialties: [String]
+}

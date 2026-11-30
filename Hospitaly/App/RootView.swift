@@ -35,7 +35,7 @@ struct RootView: View {
             case .signedIn(let profile):
                 MainTabView(
                     profile: profile, onSignOut: session.signOut,
-                    loadDoctors: loadDoctors, loadDoctorDetails: loadDoctorDetails,
+                    loadDoctors: loadDoctors, loadDoctorDirectory: loadDoctorDirectory, loadDoctorDetails: loadDoctorDetails,
                     setFavorite: setFavorite,
                     loadAppointments: loadAppointments, bookAppointment: bookAppointment,
                     appointmentManagement: AppointmentManagement(
@@ -63,6 +63,12 @@ struct RootView: View {
     private func loadDoctors() async throws -> [Doctor] {
         try await session.withPatientToken { token in
             try await doctorService.list(token: token)
+        }
+    }
+
+    private func loadDoctorDirectory(page: Int, filters: DoctorDirectoryFilters) async throws -> DoctorDirectoryPage {
+        try await session.withPatientToken { token in
+            try await doctorService.directory(page: page, filters: filters, token: token)
         }
     }
 
