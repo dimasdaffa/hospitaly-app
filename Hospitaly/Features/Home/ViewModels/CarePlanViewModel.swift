@@ -55,9 +55,9 @@ final class CarePlanViewModel {
             if Task.isCancelled {
                 phase = previous
             } else if case .loaded = previous {
-                refreshError = error.localizedDescription
+                refreshError = error.patientMessage("Try refreshing today’s care plan.")
             } else {
-                phase = .failed(error.localizedDescription)
+                phase = .failed(error.patientMessage("Try loading today’s care plan again."))
             }
         }
     }
@@ -82,7 +82,10 @@ final class CarePlanViewModel {
         } catch is CancellationError {
             return
         } catch {
-            saveError = error.localizedDescription
+            saveError = error.patientMessage(
+                "This dose couldn’t be marked as taken. Refresh your care plan and try again.",
+                missing: "This dose is no longer listed. Refresh your care plan."
+            )
         }
     }
 }

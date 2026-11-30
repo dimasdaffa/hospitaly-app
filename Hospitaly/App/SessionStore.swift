@@ -69,7 +69,7 @@ final class SessionStore {
         } catch is CancellationError {
             phase = .restoreFailed("Session restoration was interrupted. Try again.")
         } catch {
-            phase = .restoreFailed(error.localizedDescription)
+            phase = .restoreFailed(error.patientMessage("Your session couldn’t be restored. Try again or sign in again."))
         }
     }
 
@@ -100,7 +100,7 @@ final class SessionStore {
         do {
             try signOut()
         } catch {
-            phase = .restoreFailed(error.localizedDescription)
+            phase = .restoreFailed(error.patientMessage("Your saved session couldn’t be removed. Try signing out again."))
         }
     }
 

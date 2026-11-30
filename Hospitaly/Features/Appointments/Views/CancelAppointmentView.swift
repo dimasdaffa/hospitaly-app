@@ -125,7 +125,7 @@ struct CancelAppointmentView: View {
                     .font(.footnote)
                     .foregroundStyle(Color.themeCrimsonInk)
             } else if viewModel.noteIsTooLong {
-                Text("The note is limited to 255 bytes.")
+                Text("Shorten your note and try again.")
                     .font(.footnote)
                     .foregroundStyle(Color.themeCrimsonInk)
             }

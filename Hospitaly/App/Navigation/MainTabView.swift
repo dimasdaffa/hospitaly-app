@@ -247,7 +247,7 @@ struct MainTabView: View {
         onSignOut: {},
         loadDoctors: { [.messageSample] + Doctor.samples.dropFirst() },
         loadDoctorDirectory: { page, filters in
-            DoctorListViewModel.previewPage(Doctor.samples, page: page, filters: filters)
+            DoctorDirectoryPage.filtering(Doctor.samples, page: page, filters: filters)
         },
         appointmentManagement: .preview,
         loadNotifications: { [.sample] },

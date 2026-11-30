@@ -131,7 +131,7 @@ struct MessageDoctorPickerView: View {
             peers = doctors.compactMap(MessagePeer.init(doctor:)).filter { seen.insert($0.id).inserted }
             phase = .loaded
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            phase = .failed(error.localizedDescription)
+            phase = .failed(error.patientMessage("Try loading doctors for messaging again."))
         } catch {
             return
         }

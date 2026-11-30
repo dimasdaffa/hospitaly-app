@@ -27,7 +27,9 @@ struct PrivateFileExportModifier: ViewModifier {
                 defaultFilename: exportName,
                 onCompletion: { result in
                     document = nil
-                    if case .failure(let error) = result { showError(error.localizedDescription) }
+                    if case .failure(let error) = result { showError(error.patientMessage(
+                        "The file couldn’t be saved. Try again and choose a different location in Files."
+                    )) }
                 },
                 onCancellation: { document = nil }
             )
@@ -60,7 +62,10 @@ struct PrivateFileExportModifier: ViewModifier {
             self.file = nil
         } catch where !Task.isCancelled && !(error is CancellationError) {
             self.file = nil
-            showError(error.localizedDescription)
+            showError(error.patientMessage(
+                "The file couldn’t be downloaded. Try again.",
+                missing: "This file is no longer available for download."
+            ))
         } catch {
             return
         }

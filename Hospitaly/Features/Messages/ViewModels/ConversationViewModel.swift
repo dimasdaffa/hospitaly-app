@@ -61,7 +61,10 @@ final class ConversationViewModel {
             earlierError = nil
             resolveUnconfirmedSend(in: rows)
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            loadError = error.localizedDescription
+            loadError = error.patientMessage(
+                "Try opening this conversation again.",
+                missing: "This conversation is no longer available. Return to Messages."
+            )
             return
         } catch {
             return
@@ -86,7 +89,7 @@ final class ConversationViewModel {
             nextPage += 1
             inserted = !earlier.isEmpty
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            earlierError = error.localizedDescription
+            earlierError = error.patientMessage("Try loading earlier messages again.")
             return false
         } catch {
             return false
@@ -111,8 +114,12 @@ final class ConversationViewModel {
             if !knownIDs.contains(sent.id) { messages.append(sent) }
             draft = ""
             didSend = true
-        } catch APIError.httpStatus(let status) where [400, 401, 403, 404].contains(status) {
-            sendError = APIError.httpStatus(status).localizedDescription
+        } catch APIError.httpStatus(let status) where [400, 401, 403, 404, 422].contains(status) {
+            sendError = APIError.httpStatus(status).patientMessage(
+                "Your message couldn’t be sent.",
+                rejected: "Check that your message has between 1 and 255 characters, then try again.",
+                missing: "This recipient is no longer available. Return to Messages to choose another doctor."
+            )
             didSend = false
         } catch {
             // shortcut: Vapor has no replay key for messages. Check the latest page before offering another send.
@@ -142,7 +149,7 @@ final class ConversationViewModel {
             } catch APIError.httpStatus(401) {
                 break
             } catch where !Task.isCancelled && !(error is CancellationError) {
-                readError = "Couldn’t mark some messages as read."
+                readError = error.patientMessage("Some messages couldn’t be marked as read. Tap Retry to try again.")
             } catch {
                 break
             }

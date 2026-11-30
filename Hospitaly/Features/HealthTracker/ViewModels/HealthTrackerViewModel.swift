@@ -63,7 +63,10 @@ final class HealthTrackerViewModel {
             if requestID == currentRequest, requestedFilter == filter { phase = previous }
         } catch {
             guard requestID == currentRequest, requestedFilter == filter else { return }
-            phase = Task.isCancelled ? previous : .failed(error.localizedDescription)
+            phase = Task.isCancelled ? previous : .failed(error.patientMessage(
+                "Try loading your readings again.",
+                rejected: "Choose a different date range and try again."
+            ))
         }
     }
 

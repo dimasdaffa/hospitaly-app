@@ -52,9 +52,9 @@ final class HomeViewModel {
             if Task.isCancelled {
                 phase = previous
             } else if case .loaded = previous {
-                refreshError = error.localizedDescription
+                refreshError = error.patientMessage("Try refreshing your next appointment.")
             } else {
-                phase = .failed(error.localizedDescription)
+                phase = .failed(error.patientMessage("Try loading your next appointment again."))
             }
         }
     }

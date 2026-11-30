@@ -80,7 +80,10 @@ final class DoctorDetailViewModel {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            phase = .failed(error.localizedDescription)
+            phase = .failed(error.patientMessage(
+                "Try loading this doctor’s profile and schedule again.",
+                missing: "This doctor is no longer listed. Go back to Doctors to choose another."
+            ))
         }
     }
 

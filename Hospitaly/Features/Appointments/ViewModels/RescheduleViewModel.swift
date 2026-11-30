@@ -73,7 +73,10 @@ final class RescheduleViewModel {
             return
         } catch {
             guard !Task.isCancelled else { return }
-            phase = .failed(error.localizedDescription)
+            phase = .failed(error.patientMessage(
+                "Try loading available times again.",
+                missing: "This doctor’s schedule is no longer available. Return to My Appointments."
+            ))
         }
     }
 
@@ -91,7 +94,10 @@ final class RescheduleViewModel {
         } catch is CancellationError {
             return nil
         } catch {
-            submissionError = error.localizedDescription
+            submissionError = error.patientMessage(
+                "Your appointment couldn’t be rescheduled. Try again.",
+                missing: "This appointment is no longer available. Return to My Appointments and refresh."
+            )
         }
         return nil
     }

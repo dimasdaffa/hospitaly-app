@@ -271,9 +271,9 @@ struct DiagnosisDetailView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(16)
                     .hospitalyPanel(cornerRadius: 16)
-            case .failed:
+            case .failed(let message):
                 HStack {
-                    Text("Couldn’t load attachments.")
+                    Text(message)
                         .font(.subheadline)
                         .foregroundStyle(Color.themeSecondaryText)
                     Spacer()
@@ -346,7 +346,10 @@ struct DiagnosisDetailView: View {
             try Task.checkCancellation()
             record = result
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            self.error = error.localizedDescription
+            self.error = error.patientMessage(
+                "Try opening this medical record again.",
+                missing: "This medical record is no longer available. Return to Medical Records."
+            )
         } catch {
             return
         }
@@ -360,7 +363,7 @@ struct DiagnosisDetailView: View {
             attachments = result
             attachmentPhase = .loaded
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            attachmentPhase = .failed(error.localizedDescription)
+            attachmentPhase = .failed(error.patientMessage("The attachments couldn’t be loaded. Tap Retry to try again."))
         } catch {
             return
         }

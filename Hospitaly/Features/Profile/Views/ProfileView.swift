@@ -234,7 +234,7 @@ struct ProfileView: View {
         do {
             try onSignOut()
         } catch {
-            signOutError = error.localizedDescription
+            signOutError = error.patientMessage("You’re still signed in. Try signing out again.")
         }
     }
 }

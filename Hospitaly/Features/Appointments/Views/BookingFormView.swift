@@ -77,7 +77,7 @@ struct BookingFormView: View {
                         .foregroundStyle(Color.themePrimary)
                         .font(.footnote)
                 } else if viewModel.exceedsLengthLimit {
-                    Text("The reason and complaints are limited to 255 bytes each.")
+                    Text("Shorten your reason or symptoms and try again.")
                         .foregroundStyle(Color.themePrimary)
                         .font(.footnote)
                 }

@@ -52,9 +52,9 @@ struct HospitalyApp: App {
                     )
                 case .failure(let error):
                     ContentUnavailableView(
-                        "API Configuration Required",
+                        "Hospitaly Couldn’t Start",
                         systemImage: "network.slash",
-                        description: Text(error.localizedDescription)
+                        description: Text(error.patientMessage("Close Hospitaly and reopen it to try again."))
                     )
                 }
             }

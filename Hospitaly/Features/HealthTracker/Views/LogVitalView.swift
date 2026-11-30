@@ -186,7 +186,7 @@ struct LogVitalView: View {
         switch viewModel.lastReading {
         case .loading: "Loading previous reading…"
         case .empty: "No previous reading in this date range."
-        case .failed: "Couldn’t load the previous reading."
+        case .failed(let message): message
         case .found(let reading):
             if let value = reading.measurement(for: viewModel.metric) {
                 "\(viewModel.metric.format(primary: value.primary, secondary: value.secondary)) • \(reading.dateLabel)"

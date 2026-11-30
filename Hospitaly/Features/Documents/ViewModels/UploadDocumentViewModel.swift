@@ -61,7 +61,6 @@ final class UploadDocumentViewModel {
         isPicking = true
         defer { isPicking = false }
 
-        file = nil
         do {
             let selected = try selection.get()
             let imported = try await UploadDocumentFile.load(from: selected)
@@ -71,9 +70,11 @@ final class UploadDocumentViewModel {
                 name = selected.deletingPathExtension().lastPathComponent
             }
         } catch let error as UploadDocumentFile.FileError {
-            fileError = error.localizedDescription
+            fileError = error.errorDescription
+        } catch let error as CocoaError where error.code == .userCancelled {
+            return
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            fileError = UploadDocumentFile.FileError.unreadable.localizedDescription
+            fileError = UploadDocumentFile.FileError.unreadable.errorDescription
         } catch {
             return
         }
@@ -104,16 +105,19 @@ final class UploadDocumentViewModel {
             guard draft.matches(saved), saved.download != nil else { throw APIError.invalidPayload }
             return saved
         } catch APIError.httpStatus(413) {
-            submissionError = "The server rejected the file size. Choose a smaller file."
+            submissionError = "This file is too large. Choose a file that is 5 MiB or smaller."
         } catch APIError.httpStatus(415) {
-            submissionError = "The server could not accept this file format."
+            submissionError = "Choose a PDF, JPEG, or PNG file and try again."
         } catch APIError.httpStatus(409) {
             submissionError = "This file is linked to a published lab result."
         } catch APIError.httpStatus(404) where original != nil {
             pending = PendingSave(draft: draft, knownIDs: knownIDs)
             submissionError = "This document may have been removed. Check Documents to refresh it."
-        } catch APIError.httpStatus(let status) where [400, 401, 403, 404].contains(status) {
-            submissionError = APIError.httpStatus(status).localizedDescription
+        } catch APIError.httpStatus(let status) where [400, 401, 403, 404, 422].contains(status) {
+            submissionError = APIError.httpStatus(status).patientMessage(
+                "Your document couldn’t be saved.",
+                rejected: "Check the document name, category, and file, then try again."
+            )
         } catch {
             // shortcut: There is no replay key. Confirm the saved fields and any replacement bytes before retrying.
             pending = PendingSave(draft: draft, knownIDs: knownIDs)
@@ -160,7 +164,7 @@ final class UploadDocumentViewModel {
             submissionError = "The saved document does not match your changes. You can try again."
             return (rows, nil)
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            submissionError = "Couldn’t verify the save. Try checking Documents again."
+            submissionError = error.patientMessage("The save couldn’t be verified. Tap Check Documents to try again.")
         } catch {
             return nil
         }

@@ -43,7 +43,7 @@ final class DocumentsViewModel {
             replace(with: rows)
         } catch where !Task.isCancelled && !(error is CancellationError) {
             guard requestID == id else { return }
-            phase = .failed(error.localizedDescription)
+            phase = .failed(error.patientMessage("Try loading your documents again."))
         } catch {
             return
         }
@@ -77,7 +77,7 @@ final class DocumentsViewModel {
                 replace(with: rows)
                 if !rows.contains(where: { $0.id == document.id }) { return nil }
             }
-            return error.localizedDescription
+            return error.patientMessage("The document couldn’t be deleted. Refresh Documents and check whether it’s still listed.")
         } catch {
             return nil
         }

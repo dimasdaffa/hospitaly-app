@@ -31,10 +31,17 @@ struct DoctorService {
         if filters.favoritesOnly { query.append(.init(name: "favorites", value: "true")) }
         if filters.availableOnly { query.append(.init(name: "available", value: "true")) }
 
-        let response: Response = try await client.get("api/doctors/directory", token: token, query: query)
-        return DoctorDirectoryPage(
-            doctors: directoryDoctors(response.doctors), total: response.total, specialties: response.specialties
-        )
+        do {
+            let response: Response = try await client.get("api/doctors/directory", token: token, query: query)
+            return DoctorDirectoryPage(
+                doctors: directoryDoctors(response.doctors), total: response.total, specialties: response.specialties
+            )
+        } catch APIError.invalidRouteParameter, APIError.httpStatus(404), APIError.httpStatus(405) {
+            // Older servers resolve "directory" as a doctor ID.
+            try Task.checkCancellation()
+            let doctors = try await list(token: token)
+            return DoctorDirectoryPage.filtering(doctors, page: page, filters: filters)
+        }
     }
 
     private func directoryDoctors(_ response: [DoctorResponse]) -> [Doctor] {

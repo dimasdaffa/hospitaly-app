@@ -264,7 +264,7 @@ struct DoctorListView: View {
     @Previewable @State var path: [DoctorRoute] = []
     @Previewable @State var appointments = Appointment.samples
     DoctorListView(path: $path, demoAppointments: $appointments, loadDirectory: { page, filters in
-        DoctorListViewModel.previewPage(Doctor.samples, page: page, filters: filters)
+        DoctorDirectoryPage.filtering(Doctor.samples, page: page, filters: filters)
     })
 }
 

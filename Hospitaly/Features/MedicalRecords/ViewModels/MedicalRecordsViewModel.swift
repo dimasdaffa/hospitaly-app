@@ -77,7 +77,7 @@ final class MedicalRecordsViewModel {
             if currentRequest == id { phase = previous }
         } catch {
             guard currentRequest == id else { return }
-            phase = Task.isCancelled ? previous : .failed(error.localizedDescription)
+            phase = Task.isCancelled ? previous : .failed(error.patientMessage("Try loading your medical records again."))
         }
     }
 

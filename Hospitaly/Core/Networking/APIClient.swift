@@ -6,8 +6,14 @@
 //
 
 import Foundation
+import OSLog
 
 struct APIClient: Sendable {
+    private struct ErrorBody: Decodable {
+        let reason: String
+    }
+
+    private static let logger = Logger(subsystem: "com.dimasdaffa.Hospitaly", category: "API")
     private let baseURL: URL
     private let session: URLSession
 
@@ -132,8 +138,15 @@ struct APIClient: Sendable {
             throw APIError.invalidResponse
         }
 
-        guard (200..<300).contains(httpResponse.statusCode) else {
-            throw APIError.httpStatus(httpResponse.statusCode)
+        let status = httpResponse.statusCode
+        guard (200..<300).contains(status) else {
+            Self.logger.debug("Request failed with HTTP \(status, privacy: .public)")
+            if status == 422,
+               let body = try? JSONDecoder().decode(ErrorBody.self, from: data),
+               body.reason == "The parameter value could not be converted to the required type" {
+                throw APIError.invalidRouteParameter
+            }
+            throw APIError.httpStatus(status)
         }
 
         if let mediaType {

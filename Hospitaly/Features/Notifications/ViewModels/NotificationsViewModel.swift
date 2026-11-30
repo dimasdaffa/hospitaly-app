@@ -39,7 +39,7 @@ final class NotificationsViewModel {
         } catch is CancellationError {
             phase = previous
         } catch {
-            phase = Task.isCancelled ? previous : .failed(error.localizedDescription)
+            phase = Task.isCancelled ? previous : .failed(error.patientMessage("Try loading your appointment notifications again."))
         }
     }
 
@@ -56,7 +56,7 @@ final class NotificationsViewModel {
         } catch is CancellationError {
             return
         } catch {
-            readError = error.localizedDescription
+            readError = error.patientMessage("This notification couldn’t be marked as read. Refresh Notifications and try again.")
         }
     }
 }

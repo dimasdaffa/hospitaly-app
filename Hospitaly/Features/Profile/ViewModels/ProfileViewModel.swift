@@ -122,7 +122,10 @@ final class ProfileViewModel {
             try await actions.updateProfile(request)
             return true
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            saveError = error.localizedDescription
+            saveError = error.patientMessage(
+                "Your profile couldn’t be updated. Try saving again.",
+                rejected: "Review your personal information and try saving again."
+            )
         } catch {
             return false
         }

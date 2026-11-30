@@ -43,7 +43,7 @@ final class InboxViewModel {
             if id == inboxRequestID { phase = previous }
         } catch {
             guard id == inboxRequestID else { return }
-            phase = Task.isCancelled ? previous : .failed(error.localizedDescription)
+            phase = Task.isCancelled ? previous : .failed(error.patientMessage("Try loading your conversations again."))
         }
     }
 
@@ -68,7 +68,10 @@ final class InboxViewModel {
             if term == searchTerm, id == searchRequestID { searchPhase = previous }
         } catch {
             guard term == searchTerm, id == searchRequestID else { return }
-            searchPhase = Task.isCancelled ? previous : .failed(error.localizedDescription)
+            searchPhase = Task.isCancelled ? previous : .failed(error.patientMessage(
+                "Try your search again.",
+                rejected: "Try a shorter or different search term."
+            ))
         }
     }
 }

@@ -91,7 +91,11 @@ final class DoctorListViewModel {
             phase = .loaded
         } catch {
             guard currentRequest == id, filters == requestedFilters, page == requestedPage else { return }
-            phase = Task.isCancelled || error is CancellationError ? previous : .failed(error.localizedDescription)
+            phase = Task.isCancelled || error is CancellationError ? previous : .failed(error.patientMessage(
+                "Try loading the doctor directory again.",
+                rejected: "Clear your search and filters, then try again.",
+                missing: "The doctor directory is currently unavailable. Try again in a moment."
+            ))
         }
     }
 
@@ -105,19 +109,6 @@ final class DoctorListViewModel {
         selectedSpecialty = nil
         favoritesOnly = false
         availableOnly = false
-    }
-
-    static func previewPage(_ doctors: [Doctor], page: Int, filters: DoctorDirectoryFilters) -> DoctorDirectoryPage {
-        let matches = doctors.filter { doctor in
-            let matchesSearch = filters.search.isEmpty || doctor.name.localizedStandardContains(filters.search)
-                || doctor.specialty.localizedStandardContains(filters.search)
-            return matchesSearch && (filters.specialty == nil || filters.specialty == doctor.specialty)
-                && (!filters.favoritesOnly || doctor.isFavorite) && (!filters.availableOnly || doctor.isAvailable)
-        }
-        let rows = matches.dropFirst((page - 1) * DoctorDirectoryPage.size).prefix(DoctorDirectoryPage.size)
-        return DoctorDirectoryPage(
-            doctors: Array(rows), total: matches.count, specialties: Set(doctors.map(\.specialty)).sorted()
-        )
     }
 
     func toggleFavorite(
@@ -136,7 +127,10 @@ final class DoctorListViewModel {
             }
             if request != nil { loadAttempt += 1 }
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            favoriteError = error.localizedDescription
+            favoriteError = error.patientMessage(
+                "Your favorites couldn’t be updated. Try again.",
+                missing: "This doctor is no longer in the directory. Refresh the list."
+            )
         } catch {
             return
         }
