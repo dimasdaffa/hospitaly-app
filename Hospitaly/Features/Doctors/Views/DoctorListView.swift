@@ -14,12 +14,19 @@ struct DoctorListView: View {
         let query: String
     }
 
+    private struct DirectoryRequest: Equatable {
+        let page: Int
+        let filters: DoctorDirectoryFilters
+        let attempt: Int
+    }
+
+    @FocusState private var isSearchFocused: Bool
     @State private var viewModel = DoctorListViewModel()
     @State private var availabilityRevision = 0
 
     @Binding var path: [DoctorRoute]
     @Binding var demoAppointments: [Appointment]
-    let loadDoctors: @MainActor () async throws -> [Doctor]
+    let loadDirectory: @MainActor (Int, DoctorDirectoryFilters) async throws -> DoctorDirectoryPage
     var loadDoctorDetails: (@MainActor (String, ClosedRange<Date>) async throws -> DoctorDetailData)? = nil
     var setFavorite: (@MainActor (String, Bool) async throws -> Void)? = nil
     var loadAppointments: (@MainActor () async throws -> [Appointment])? = nil
@@ -48,7 +55,9 @@ struct DoctorListView: View {
             viewModel.resetFilters()
             viewModel.searchText = request.query
         }
-        .task(id: viewModel.loadAttempt) { await viewModel.load(using: loadDoctors) }
+        .task(id: DirectoryRequest(page: viewModel.page, filters: viewModel.filters, attempt: viewModel.loadAttempt)) {
+            await viewModel.load(debouncingSearch: true, using: loadDirectory)
+        }
         .alert("Couldn’t Update Favorite", item: $viewModel.favoriteError) { _ in
             Button("OK", role: .cancel) {}
         } message: { message in
@@ -83,33 +92,44 @@ struct DoctorListView: View {
     }
 
     private var directory: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                DoctorSearchBar(
-                    searchText: $viewModel.searchText,
-                    favoritesOnly: $viewModel.favoritesOnly,
-                    availableOnly: $viewModel.availableOnly
-                )
-                .padding(.horizontal, Theme.contentInset)
-
-                DoctorSpecialtyFilters(
-                    specialties: viewModel.specialties,
-                    selection: $viewModel.selectedSpecialty
-                )
-
-                directoryContent
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    DoctorSearchBar(
+                        searchFocus: $isSearchFocused, searchText: $viewModel.searchText,
+                        favoritesOnly: $viewModel.favoritesOnly,
+                        availableOnly: $viewModel.availableOnly
+                    )
                     .padding(.horizontal, Theme.contentInset)
+
+                    DoctorSpecialtyFilters(
+                        specialties: viewModel.specialties,
+                        selection: $viewModel.selectedSpecialty
+                    )
+
+                    directoryContent
+                        .padding(.horizontal, Theme.contentInset)
+
+                    if viewModel.pageCount > 1 {
+                        pagination
+                            .padding(.horizontal, Theme.contentInset)
+                    }
+                }
+                .id("directory-top")
+                .frame(maxWidth: Theme.dashboardWidth)
+                .padding(.top, 8)
+                .padding(.bottom, 24)
             }
-            .frame(maxWidth: Theme.dashboardWidth)
-            .padding(.top, 8)
-            .padding(.bottom, 24)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .pullToRefresh(isEnabled: viewModel.phase != .loading) {
+                await viewModel.load(using: loadDirectory)
+            }
+            .hospitalyKeyboardBackground($isSearchFocused)
+            .onChange(of: viewModel.page) {
+                scroll.scrollTo("directory-top", anchor: .top)
+            }
         }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
-        .pullToRefresh(isEnabled: viewModel.phase != .loading) {
-            await viewModel.load(using: loadDoctors)
-        }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
     }
 
     @ViewBuilder
@@ -143,8 +163,11 @@ struct DoctorListView: View {
 
     @ViewBuilder
     private var directoryResults: some View {
-        let doctors = viewModel.filteredDoctors
-        if viewModel.doctors.isEmpty {
+        let doctors = viewModel.doctors
+        let filters = viewModel.filters
+        let hasFilters = !filters.search.isEmpty || filters.specialty != nil || filters.favoritesOnly || filters.availableOnly
+
+        if doctors.isEmpty && !hasFilters {
             ContentUnavailableView {
                 Label("No Doctors Listed", systemImage: "stethoscope")
             } description: {
@@ -164,7 +187,7 @@ struct DoctorListView: View {
             }
         } else {
             LazyVStack(alignment: .leading, spacing: 14) {
-                Text(doctors.count == 1 ? "1 specialist" : "\(doctors.count) specialists")
+                Text(viewModel.total == 1 ? "1 specialist" : "\(viewModel.total) specialists")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(Color.themeSecondaryText)
 
@@ -181,6 +204,30 @@ struct DoctorListView: View {
                 }
             }
         }
+    }
+
+    private var pagination: some View {
+        HStack {
+            Button("Previous", systemImage: "chevron.left") {
+                viewModel.selectPage(viewModel.page - 1)
+            }
+            .labelStyle(.iconOnly)
+            .disabled(viewModel.page == 1)
+
+            Text("Page \(viewModel.page) of \(viewModel.pageCount)")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(Color.themeSecondaryText)
+                .frame(maxWidth: .infinity)
+
+            Button("Next", systemImage: "chevron.right") {
+                viewModel.selectPage(viewModel.page + 1)
+            }
+            .labelStyle(.iconOnly)
+            .disabled(viewModel.page == viewModel.pageCount)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .disabled(viewModel.phase == .loading)
     }
 
     private func bookingForm(doctor: Doctor, slot: AppointmentSlot) -> BookingFormView {
@@ -217,15 +264,17 @@ struct DoctorListView: View {
 #Preview("Directory") {
     @Previewable @State var path: [DoctorRoute] = []
     @Previewable @State var appointments = Appointment.samples
-    DoctorListView(path: $path, demoAppointments: $appointments, loadDoctors: { Doctor.samples })
+    DoctorListView(path: $path, demoAppointments: $appointments, loadDirectory: { page, filters in
+        DoctorDirectoryPage.filtering(Doctor.samples, page: page, filters: filters)
+    })
 }
 
 #Preview("Empty Directory") {
     @Previewable @State var path: [DoctorRoute] = []
-    DoctorListView(path: $path, demoAppointments: .constant([]), loadDoctors: { [] })
+    DoctorListView(path: $path, demoAppointments: .constant([]), loadDirectory: { _, _ in .init(doctors: [], total: 0, specialties: []) })
 }
 
 #Preview("Request Failed") {
     @Previewable @State var path: [DoctorRoute] = []
-    DoctorListView(path: $path, demoAppointments: .constant([]), loadDoctors: { throw APIError.connectionFailed })
+    DoctorListView(path: $path, demoAppointments: .constant([]), loadDirectory: { _, _ in throw APIError.connectionFailed })
 }

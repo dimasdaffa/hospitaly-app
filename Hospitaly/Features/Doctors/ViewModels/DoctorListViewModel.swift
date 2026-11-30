@@ -16,12 +16,18 @@ final class DoctorListViewModel {
         case failed(String)
     }
 
-    var searchText = ""
-    var selectedSpecialty: String?
-    var favoritesOnly = false
-    var availableOnly = false
+    var searchText = "" { didSet { if oldValue != searchText { page = 1 } } }
+    var selectedSpecialty: String? { didSet { if oldValue != selectedSpecialty { page = 1 } } }
+    var favoritesOnly = false { didSet { if oldValue != favoritesOnly { page = 1 } } }
+    var availableOnly = false { didSet { if oldValue != availableOnly { page = 1 } } }
 
     private(set) var doctors: [Doctor] = []
+    private(set) var specialties: [String] = []
+    private(set) var total = 0
+    private(set) var page = 1
+    private var loadedFilters: DoctorDirectoryFilters?
+    private var loadedPage = 1
+
     private(set) var phase: Phase = .loading
     private(set) var loadAttempt = 0
     private(set) var favoriteDoctorIDs: Set<Doctor.ID> = []
@@ -32,34 +38,64 @@ final class DoctorListViewModel {
     init(doctors: [Doctor]? = nil) {
         if let doctors {
             self.doctors = doctors
+            total = doctors.count
+            specialties = Set(doctors.map(\.specialty)).sorted()
             favoriteDoctorIDs = Set(doctors.filter(\.isFavorite).map(\.id))
             phase = .loaded
         }
     }
 
-    var specialties: [String] {
-        Set(doctors.map(\.specialty)).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    var filters: DoctorDirectoryFilters {
+        DoctorDirectoryFilters(
+            search: searchText.trimmingCharacters(in: .whitespacesAndNewlines),
+            specialty: selectedSpecialty, favoritesOnly: favoritesOnly, availableOnly: availableOnly
+        )
     }
 
-    func load(using request: @MainActor () async throws -> [Doctor]) async {
-        guard savingFavoriteIDs.isEmpty, !Task.isCancelled else { return }
+    var pageCount: Int { max(1, (total + DoctorDirectoryPage.size - 1) / DoctorDirectoryPage.size) }
+
+    func selectPage(_ page: Int) {
+        self.page = max(1, min(page, pageCount))
+    }
+
+    func load(
+        debouncingSearch: Bool = false,
+        using request: @MainActor (Int, DoctorDirectoryFilters) async throws -> DoctorDirectoryPage
+    ) async {
+        guard !Task.isCancelled else { return }
+        let requestedFilters = filters
+        let requestedPage = page
         let previous = phase
         let id = UUID()
         currentRequest = id
+        if loadedFilters != requestedFilters || loadedPage != requestedPage { doctors = [] }
         phase = .loading
 
         do {
-            let result = try await request()
+            if debouncingSearch && loadedFilters?.search != requestedFilters.search && !requestedFilters.search.isEmpty {
+                try await Task.sleep(for: .milliseconds(250))
+            }
+            let result = try await request(requestedPage, requestedFilters)
             try Task.checkCancellation()
-            guard currentRequest == id else { return }
-            doctors = result
-            favoriteDoctorIDs = Set(result.filter(\.isFavorite).map(\.id))
+            guard currentRequest == id, filters == requestedFilters, page == requestedPage else { return }
+            total = result.total
+            specialties = result.specialties
+            if requestedPage > pageCount {
+                selectPage(pageCount)
+                return
+            }
+            doctors = result.doctors
+            favoriteDoctorIDs = Set(result.doctors.filter(\.isFavorite).map(\.id))
+            loadedFilters = requestedFilters
+            loadedPage = requestedPage
             phase = .loaded
-        } catch is CancellationError {
-            if currentRequest == id { phase = previous }
         } catch {
-            guard currentRequest == id else { return }
-            phase = Task.isCancelled ? previous : .failed(error.localizedDescription)
+            guard currentRequest == id, filters == requestedFilters, page == requestedPage else { return }
+            phase = Task.isCancelled || error is CancellationError ? previous : .failed(error.patientMessage(
+                "Try loading the doctor directory again.",
+                rejected: "Clear your search and filters, then try again.",
+                missing: "The doctor directory is currently unavailable. Try again in a moment."
+            ))
         }
     }
 
@@ -73,21 +109,6 @@ final class DoctorListViewModel {
         selectedSpecialty = nil
         favoritesOnly = false
         availableOnly = false
-    }
-
-    var filteredDoctors: [Doctor] {
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return doctors.filter { doctor in
-            let matchesSearch = query.isEmpty
-                || doctor.name.localizedStandardContains(query)
-                || doctor.specialty.localizedStandardContains(query)
-            let matchesSpecialty = selectedSpecialty == nil || doctor.specialty == selectedSpecialty
-            let matchesFavorites = !favoritesOnly || favoriteDoctorIDs.contains(doctor.id)
-            let matchesAvailability = !availableOnly || doctor.isAvailable
-
-            return matchesSearch && matchesSpecialty && matchesFavorites && matchesAvailability
-        }
     }
 
     func toggleFavorite(
@@ -104,8 +125,12 @@ final class DoctorListViewModel {
             } else {
                 favoriteDoctorIDs.remove(doctorID)
             }
+            if request != nil { loadAttempt += 1 }
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            favoriteError = error.localizedDescription
+            favoriteError = error.patientMessage(
+                "Your favorites couldn’t be updated. Try again.",
+                missing: "This doctor is no longer in the directory. Refresh the list."
+            )
         } catch {
             return
         }

@@ -61,7 +61,11 @@ final class BookingViewModel {
         } catch is CancellationError {
             return nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.patientMessage(
+                "The booking couldn’t be confirmed. Try submitting the same request again.",
+                rejected: "Check your reason for visiting and try again.",
+                missing: "This doctor or time is no longer available. Go back and choose another slot."
+            )
         }
         return nil
     }

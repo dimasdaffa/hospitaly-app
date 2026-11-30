@@ -44,7 +44,10 @@ final class CancellationViewModel {
         } catch is CancellationError {
             return nil
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.patientMessage(
+                "Your cancellation request couldn’t be confirmed. Check the appointment status before trying again.",
+                rejected: "Check your reason for cancellation and try again."
+            )
         }
         return nil
     }

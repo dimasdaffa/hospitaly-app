@@ -74,7 +74,7 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 
 ## Main navigation
 
-- The native SwiftUI tab bar shows Home, Doctors, Chat, and Profile. Normal navigation within each tab keeps the system tab bar available, and Chat uses a system badge for the unread message count.
+- The native SwiftUI tab bar shows Home, Doctors, Chat, and Profile. The bar appears on the four root screens and returns when the user navigates back to a root. Chat uses a system badge for the unread message count.
 - Home care shortcuts push Appointments, Health Tracker, Records, and Documents onto the Home navigation stack. Back returns to Home. Find a Doctor and doctor search lead to Doctors.
 
 ## Rollout

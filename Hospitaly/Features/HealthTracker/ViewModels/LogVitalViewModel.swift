@@ -11,7 +11,8 @@ import Observation
 @Observable
 final class LogVitalViewModel {
     enum LastReading {
-        case loading, empty, failed
+        case loading, empty
+        case failed(String)
         case found(HealthReading)
     }
 
@@ -65,8 +66,8 @@ final class LogVitalViewModel {
             let latest = result.filter { $0.measurement(for: selected) != nil }
                 .max { ($0.chartDate ?? .distantPast) < ($1.chartDate ?? .distantPast) }
             previousReadings[selected] = latest.map(LastReading.found) ?? .empty
-        } catch where !Task.isCancelled {
-            previousReadings[selected] = .failed
+        } catch where !Task.isCancelled && !(error is CancellationError) {
+            previousReadings[selected] = .failed(error.patientMessage("The previous reading couldn’t be loaded. Tap Retry to try again."))
         } catch {
             return
         }
@@ -154,8 +155,11 @@ final class LogVitalViewModel {
                 throw APIError.invalidPayload
             }
             return reading
-        } catch APIError.httpStatus(let status) where status == 400 || status == 401 || status == 403 {
-            errorMessage = APIError.httpStatus(status).localizedDescription
+        } catch APIError.httpStatus(let status) where [400, 401, 403, 422].contains(status) {
+            errorMessage = APIError.httpStatus(status).patientMessage(
+                "Your reading couldn’t be saved.",
+                rejected: "Check the values and units for this reading, then try saving again."
+            )
         } catch {
             // shortcut: The API has no replay key. Check the log before another submission.
             saveUnconfirmed = true

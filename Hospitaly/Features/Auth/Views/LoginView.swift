@@ -32,7 +32,10 @@ struct LoginView: View {
                 showsRegistration = false
             }
         } else {
-            AuthLayout(title: "Welcome back", subtitle: "Sign in to manage your appointments and health records.") {
+            AuthLayout(
+                title: "Welcome back", subtitle: "Sign in to manage your appointments and health records.",
+                focusedField: $focusedField
+            ) {
                 form
             }
         }

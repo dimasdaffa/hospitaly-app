@@ -64,7 +64,7 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
         }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($searchFocused)
         .task(id: isActive) {
             if isActive { await refresh() }
         }

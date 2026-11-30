@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct DoctorSearchBar: View {
+    let searchFocus: FocusState<Bool>.Binding
     @Binding var searchText: String
     @Binding var favoritesOnly: Bool
     @Binding var availableOnly: Bool
@@ -28,6 +29,7 @@ struct DoctorSearchBar: View {
             .foregroundStyle(Color.themeText)
             .autocorrectionDisabled()
             .submitLabel(.search)
+            .focused(searchFocus)
 
             if !searchText.isEmpty {
                 Button {
@@ -67,13 +69,14 @@ struct DoctorSearchBar: View {
 }
 
 #Preview {
+    @Previewable @FocusState var isSearchFocused: Bool
     @Previewable @State var viewModel = DoctorListViewModel(doctors: Doctor.samples)
 
     DoctorSearchBar(
-        searchText: $viewModel.searchText,
+        searchFocus: $isSearchFocused, searchText: $viewModel.searchText,
         favoritesOnly: $viewModel.favoritesOnly,
         availableOnly: $viewModel.availableOnly
     )
     .padding()
-    .background(Theme.roseCanvas)
+    .hospitalyKeyboardBackground($isSearchFocused)
 }

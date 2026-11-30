@@ -37,7 +37,10 @@ final class ChangePasswordViewModel {
             confirmation = ""
             didChange = true
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            errorMessage = error.localizedDescription
+            errorMessage = error.patientMessage(
+                "Your password couldn’t be updated. Try again.",
+                rejected: "Review your new password and its confirmation, then try again."
+            )
         } catch {
             return
         }

@@ -263,7 +263,10 @@ struct LabResultDetailView: View {
             try Task.checkCancellation()
             result = report
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            self.error = error.localizedDescription
+            self.error = error.patientMessage(
+                "Try opening this lab result again.",
+                missing: "This lab result is no longer available. Return to Medical Records."
+            )
         } catch {
             return
         }

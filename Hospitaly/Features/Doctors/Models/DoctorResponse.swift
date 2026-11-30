@@ -45,3 +45,31 @@ struct DoctorResponse: Decodable, Sendable {
 
     var messagingUserId: UUID? { userId ?? user?.id }
 }
+
+struct DoctorDirectoryFilters: Equatable {
+    let search: String
+    let specialty: String?
+    let favoritesOnly: Bool
+    let availableOnly: Bool
+}
+
+struct DoctorDirectoryPage {
+    static let size = 10
+
+    let doctors: [Doctor]
+    let total: Int
+    let specialties: [String]
+
+    static func filtering(_ doctors: [Doctor], page: Int, filters: DoctorDirectoryFilters) -> Self {
+        let matches = doctors.filter { doctor in
+            let matchesSearch = filters.search.isEmpty || doctor.name.localizedStandardContains(filters.search)
+                || doctor.specialty.localizedStandardContains(filters.search)
+            return matchesSearch && (filters.specialty == nil || filters.specialty == doctor.specialty)
+                && (!filters.favoritesOnly || doctor.isFavorite) && (!filters.availableOnly || doctor.isAvailable)
+        }
+        let rows = matches.dropFirst((page - 1) * size).prefix(size)
+        return Self(
+            doctors: Array(rows), total: matches.count, specialties: Set(doctors.map(\.specialty)).sorted()
+        )
+    }
+}

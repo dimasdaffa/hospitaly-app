@@ -25,6 +25,7 @@ struct HomeAppointmentCardView: View {
                 .padding(.top, 13)
 
                 schedule
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .background(Color.themeGlassCanvas, in: .rect(cornerRadius: 17))
                     .padding([.horizontal, .bottom], 9)
@@ -63,6 +64,14 @@ struct HomeAppointmentCardView: View {
                 AppointmentStatusBadge(status: appointment.status)
             }
 
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    visitDate
+                    visitTime
+                }
+                AppointmentStatusBadge(status: appointment.status)
+            }
+
             VStack(alignment: .leading, spacing: 6) {
                 visitDate
                 visitTime
@@ -91,13 +100,24 @@ struct HomeAppointmentCardView: View {
                 .foregroundStyle(Color.themeCrimsonInk)
         }
         .font(.footnote.weight(.semibold))
-        .fixedSize(horizontal: true, vertical: false)
     }
-
 }
 
 #Preview {
     HomeAppointmentCardView(appointment: .sample, onDetails: {})
         .padding()
+        .background(Theme.crimsonGradient)
+}
+
+#Preview("Cancellation Requested") {
+    let sample = Appointment.sample
+    let appointment = Appointment(
+        doctor: sample.doctor, slot: sample.slot, reason: sample.reason,
+        complaints: sample.complaints, status: .cancellationRequested
+    )
+
+    HomeAppointmentCardView(appointment: appointment, onDetails: {})
+        .padding()
+        .frame(width: 375)
         .background(Theme.crimsonGradient)
 }

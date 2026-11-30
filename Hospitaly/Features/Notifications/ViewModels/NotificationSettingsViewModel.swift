@@ -32,7 +32,7 @@ final class NotificationSettingsViewModel {
             confirmed = result.appointmentUpdates
             appointmentUpdates = result.appointmentUpdates
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            loadError = error.localizedDescription
+            loadError = error.patientMessage("Try loading your notification preferences again.")
         } catch {
             return
         }
@@ -54,7 +54,7 @@ final class NotificationSettingsViewModel {
             appointmentUpdates = saved.appointmentUpdates
             didSave = true
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            saveError = error.localizedDescription
+            saveError = error.patientMessage("Your notification preferences couldn’t be saved. Try again.")
         } catch {
             return
         }

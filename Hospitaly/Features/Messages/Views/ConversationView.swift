@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct ConversationView: View {
+    @FocusState private var isComposerFocused: Bool
     @State private var model: ConversationViewModel
 
     let actions: MessageActions
@@ -68,7 +69,7 @@ struct ConversationView: View {
                 if let id { reader.scrollTo(id, anchor: .bottom) }
             }
         }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($isComposerFocused)
         .navigationTitle(model.peer.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(.visible, for: .navigationBar)
@@ -204,6 +205,7 @@ struct ConversationView: View {
 
             HStack(alignment: .bottom, spacing: 10) {
                 TextField("Write a message…", text: $model.draft, axis: .vertical)
+                    .focused($isComposerFocused)
                     .lineLimit(1...4)
                     .padding(.horizontal, 13)
                     .padding(.vertical, 10)

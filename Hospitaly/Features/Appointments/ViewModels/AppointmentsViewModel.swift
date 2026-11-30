@@ -44,7 +44,7 @@ final class AppointmentsViewModel {
             return
         } catch {
             guard !Task.isCancelled, attempt == loadAttempt else { return }
-            phase = .failed(error.localizedDescription)
+            phase = .failed(error.patientMessage("Try loading your appointments again."))
         }
     }
 

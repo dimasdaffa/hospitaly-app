@@ -46,7 +46,10 @@ final class LoginViewModel {
         } catch is CancellationError {
             return
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = error.patientMessage(
+                "You couldn’t sign in. Try again in a moment.",
+                rejected: "Check your email and password and try again."
+            )
         }
     }
 
@@ -62,7 +65,7 @@ final class LoginViewModel {
         } catch is CancellationError {
             return
         } catch {
-            connectionMessage = error.localizedDescription
+            connectionMessage = error.patientMessage("The connection couldn’t be checked. Try again in a moment.")
         }
     }
 }

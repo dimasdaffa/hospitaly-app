@@ -40,7 +40,10 @@ final class RegisterViewModel {
         } catch APIError.httpStatus(409) {
             errorMessage = "This email is already registered. Sign in with it or use another address."
         } catch where !Task.isCancelled && !(error is CancellationError) {
-            errorMessage = error.localizedDescription
+            errorMessage = error.patientMessage(
+                "Your account couldn’t be created. Try again.",
+                rejected: "Check your name, email, and password, then try again."
+            )
         } catch {
             return nil
         }
