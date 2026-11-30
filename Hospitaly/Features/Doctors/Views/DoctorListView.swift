@@ -20,6 +20,7 @@ struct DoctorListView: View {
         let attempt: Int
     }
 
+    @FocusState private var isSearchFocused: Bool
     @State private var viewModel = DoctorListViewModel()
     @State private var availabilityRevision = 0
 
@@ -95,7 +96,7 @@ struct DoctorListView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     DoctorSearchBar(
-                        searchText: $viewModel.searchText,
+                        searchFocus: $isSearchFocused, searchText: $viewModel.searchText,
                         favoritesOnly: $viewModel.favoritesOnly,
                         availableOnly: $viewModel.availableOnly
                     )
@@ -124,7 +125,7 @@ struct DoctorListView: View {
             .pullToRefresh(isEnabled: viewModel.phase != .loading) {
                 await viewModel.load(using: loadDirectory)
             }
-            .background { Theme.roseCanvas.ignoresSafeArea() }
+            .hospitalyKeyboardBackground($isSearchFocused)
             .onChange(of: viewModel.page) {
                 scroll.scrollTo("directory-top", anchor: .top)
             }

@@ -8,6 +8,11 @@
 import SwiftUI
 
 struct LogVitalView: View {
+    private enum Field: Hashable {
+        case primary, secondary
+    }
+
+    @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: LogVitalViewModel
 
@@ -38,9 +43,12 @@ struct LogVitalView: View {
 
                     if model.usesKeyboard {
                         HStack(alignment: .top, spacing: 12) {
-                            field(model.metric == .bloodPressure ? "Systolic" : model.metric.title, text: $model.primary)
+                            field(
+                                model.metric == .bloodPressure ? "Systolic" : model.metric.title,
+                                text: $model.primary, field: .primary
+                            )
                             if model.metric == .bloodPressure {
-                                field("Diastolic", text: $model.secondary)
+                                field("Diastolic", text: $model.secondary, field: .secondary)
                             }
                         }
                     } else {
@@ -77,7 +85,7 @@ struct LogVitalView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($focusedField)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             Group {
                 if model.saveUnconfirmed {
@@ -196,7 +204,7 @@ struct LogVitalView: View {
         }
     }
 
-    private func field(_ title: String, text: Binding<String>) -> some View {
+    private func field(_ title: String, text: Binding<String>, field: Field) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
@@ -204,6 +212,7 @@ struct LogVitalView: View {
 
             HStack {
                 TextField(title, text: text)
+                    .focused($focusedField, equals: field)
                     .keyboardType(viewModel.metric == .weight ? .decimalPad : .numberPad)
                     .font(.title2.bold())
 

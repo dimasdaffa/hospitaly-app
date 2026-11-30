@@ -8,6 +8,7 @@
 import SwiftUI
 
 struct MedicalRecordsView: View {
+    @FocusState private var isSearchFocused: Bool
     @State private var model = MedicalRecordsViewModel()
     @State private var loadAttempt = 0
 
@@ -31,13 +32,14 @@ struct MedicalRecordsView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .pullToRefresh(isEnabled: model.phase != .loading) { await model.load(using: actions.loadHistory) }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($isSearchFocused)
         .navigationTitle("Medical Records")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
             text: $model.query, placement: .navigationBarDrawer(displayMode: .always),
             prompt: "Search medical records"
         )
+        .searchFocused($isSearchFocused)
         .autocorrectionDisabled()
         .navigationDestination(for: MedicalRecordEntry.Route.self, destination: destination)
         .task(id: loadAttempt) { await model.load(using: actions.loadHistory) }

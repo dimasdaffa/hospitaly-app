@@ -9,6 +9,7 @@ import SwiftUI
 
 struct CancelAppointmentView: View {
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var isNoteFocused: Bool
     @State private var viewModel = CancellationViewModel()
     @State private var submitted: Appointment?
 
@@ -25,7 +26,7 @@ struct CancelAppointmentView: View {
                 form
             }
         }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($isNoteFocused)
         .navigationTitle(submitted == nil ? "Cancel Appointment" : "Confirmation")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -106,6 +107,7 @@ struct CancelAppointmentView: View {
                 Text("Additional Notes")
                     .font(.subheadline.weight(.semibold))
                 TextField("Optional", text: $model.note, axis: .vertical)
+                    .focused($isNoteFocused)
                     .lineLimit(3...5)
                     .padding(12)
                     .background(Color.themeGlassCanvas, in: .rect(cornerRadius: 14))

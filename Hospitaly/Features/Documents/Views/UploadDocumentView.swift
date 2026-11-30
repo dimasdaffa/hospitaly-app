@@ -8,6 +8,11 @@
 import SwiftUI
 
 struct UploadDocumentView: View {
+    private enum Field: Hashable {
+        case name, cardNumber
+    }
+
+    @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
     @State private var model: UploadDocumentViewModel
     @State private var confirmsDiscard = false
@@ -43,7 +48,7 @@ struct UploadDocumentView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($focusedField)
         .navigationTitle(model.original == nil ? "Upload Document" : "Edit Document")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -152,10 +157,13 @@ struct UploadDocumentView: View {
                 .font(.title3.bold())
                 .foregroundStyle(Color.themeText)
 
-            field("Document Name", placeholder: "e.g. Health Insurance Policy", icon: "doc.text", text: $model.name)
+            field(
+                "Document Name", placeholder: "e.g. Health Insurance Policy", icon: "doc.text",
+                text: $model.name, field: .name
+            )
             field(
                 "Card Number / ID Number", placeholder: "Optional", icon: "creditcard",
-                text: $model.cardNumber
+                text: $model.cardNumber, field: .cardNumber
             )
             .autocorrectionDisabled()
 
@@ -169,7 +177,9 @@ struct UploadDocumentView: View {
         .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: Theme.cardRadius))
     }
 
-    private func field(_ title: String, placeholder: String, icon: String, text: Binding<String>) -> some View {
+    private func field(
+        _ title: String, placeholder: String, icon: String, text: Binding<String>, field: Field
+    ) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             Text(title)
                 .font(.subheadline.weight(.semibold))
@@ -181,6 +191,7 @@ struct UploadDocumentView: View {
                     .frame(width: 19)
 
                 TextField(placeholder, text: text)
+                    .focused($focusedField, equals: field)
                     .font(.subheadline)
                     .foregroundStyle(Color.themeText)
             }

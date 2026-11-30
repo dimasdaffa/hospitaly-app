@@ -9,6 +9,7 @@ import SwiftUI
 
 struct MessageDoctorPickerView: View {
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var isSearchFocused: Bool
     @State private var peers: [MessagePeer] = []
     @State private var phase = InboxViewModel.Phase.loading
     @State private var query = ""
@@ -28,13 +29,14 @@ struct MessageDoctorPickerView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($isSearchFocused)
         .navigationTitle("New Message")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(
             text: $query, placement: .navigationBarDrawer(displayMode: .always),
             prompt: "Search doctor or specialty"
         )
+        .searchFocused($isSearchFocused)
         .autocorrectionDisabled()
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {

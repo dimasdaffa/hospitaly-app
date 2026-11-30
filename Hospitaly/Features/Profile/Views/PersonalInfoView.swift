@@ -9,6 +9,13 @@ import PhotosUI
 import SwiftUI
 
 struct PersonalInfoView: View {
+    private enum Field: Hashable {
+        case name, email, phone, dateOfBirth, gender
+        case address, city, province, postalCode
+        case emergencyContact, emergencyPhone
+    }
+
+    @FocusState private var focusedField: Field?
     @Environment(\.dismiss) private var dismiss
     @State private var model: ProfileViewModel
     @State private var selection: PhotosPickerItem?
@@ -34,36 +41,47 @@ struct PersonalInfoView: View {
 
             Section("Personal Details") {
                 TextField("Full Name", text: $model.name)
+                    .focused($focusedField, equals: .name)
                     .textContentType(.name)
                 TextField("Email", text: $model.email)
+                    .focused($focusedField, equals: .email)
                     .textContentType(.emailAddress)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                 TextField("Phone", text: $model.phone)
+                    .focused($focusedField, equals: .phone)
                     .textContentType(.telephoneNumber)
                     .keyboardType(.phonePad)
                 TextField("Date of Birth (YYYY-MM-DD)", text: $model.dateOfBirth)
+                    .focused($focusedField, equals: .dateOfBirth)
                     .keyboardType(.numbersAndPunctuation)
                 TextField("Gender", text: $model.gender)
+                    .focused($focusedField, equals: .gender)
             }
 
             Section("Address") {
                 TextField("Street Address", text: $model.address, axis: .vertical)
+                    .focused($focusedField, equals: .address)
                     .textContentType(.fullStreetAddress)
                 TextField("City", text: $model.city)
+                    .focused($focusedField, equals: .city)
                     .textContentType(.addressCity)
                 TextField("Province", text: $model.province)
+                    .focused($focusedField, equals: .province)
                     .textContentType(.addressState)
                 TextField("Postal Code", text: $model.postalCode)
+                    .focused($focusedField, equals: .postalCode)
                     .textContentType(.postalCode)
                     .keyboardType(.numbersAndPunctuation)
             }
 
             Section("Emergency Contact") {
                 TextField("Contact Name", text: $model.emergencyContact)
+                    .focused($focusedField, equals: .emergencyContact)
                     .textContentType(.name)
                 TextField("Contact Phone", text: $model.emergencyPhone)
+                    .focused($focusedField, equals: .emergencyPhone)
                     .textContentType(.telephoneNumber)
                     .keyboardType(.phonePad)
             }
@@ -78,7 +96,7 @@ struct PersonalInfoView: View {
         }
         .scrollContentBackground(.hidden)
         .environment(\.colorScheme, .light)
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($focusedField)
         .disabled(model.isBusy)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Personal Information")

@@ -14,6 +14,7 @@ struct InboxView: View {
         let retry: Int
     }
 
+    @FocusState private var isSearchFocused: Bool
     @State private var searchRetry = 0
     @State private var selectedPeer: MessagePeer?
 
@@ -39,13 +40,14 @@ struct InboxView: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .pullToRefresh(isEnabled: canPullToRefresh) { await refresh() }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($isSearchFocused)
         .navigationTitle("Messages")
         .navigationBarTitleDisplayMode(.large)
         .searchable(
             text: $model.query, placement: .navigationBarDrawer(displayMode: .always),
             prompt: "Search doctor or message"
         )
+        .searchFocused($isSearchFocused)
         .autocorrectionDisabled()
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

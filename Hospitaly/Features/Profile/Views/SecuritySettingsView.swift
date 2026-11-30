@@ -8,6 +8,11 @@
 import SwiftUI
 
 struct SecuritySettingsView: View {
+    private enum Field: Hashable {
+        case currentPassword, newPassword, confirmation
+    }
+
+    @FocusState private var focusedField: Field?
     @State private var model = ChangePasswordViewModel()
     let changePassword: @MainActor (ChangePasswordRequest) async throws -> Void
 
@@ -30,10 +35,13 @@ struct SecuritySettingsView: View {
 
             Section {
                 SecureField("Current Password", text: $model.currentPassword)
+                    .focused($focusedField, equals: .currentPassword)
                     .textContentType(.password)
                 SecureField("New Password", text: $model.newPassword)
+                    .focused($focusedField, equals: .newPassword)
                     .textContentType(.newPassword)
                 SecureField("Confirm New Password", text: $model.confirmation)
+                    .focused($focusedField, equals: .confirmation)
                     .textContentType(.newPassword)
             } footer: {
                 Text("Use at least 8 characters for your new password.")
@@ -54,7 +62,7 @@ struct SecuritySettingsView: View {
         }
         .scrollContentBackground(.hidden)
         .environment(\.colorScheme, .light)
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($focusedField)
         .disabled(model.isSaving)
         .scrollDismissesKeyboard(.interactively)
         .navigationTitle("Security")

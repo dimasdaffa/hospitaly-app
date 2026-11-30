@@ -9,6 +9,11 @@ import Foundation
 import SwiftUI
 
 struct BookingFormView: View {
+    private enum Field: Hashable {
+        case reason, complaints
+    }
+
+    @FocusState private var focusedField: Field?
     let doctor: Doctor
     let slot: AppointmentSlot
     let submitBooking: @MainActor (BookingRequest) async throws -> Appointment
@@ -33,6 +38,7 @@ struct BookingFormView: View {
                             .font(.subheadline.weight(.semibold))
 
                         TextField("e.g., General Checkup, Follow-up", text: $model.reason)
+                            .focused($focusedField, equals: .reason)
                             .padding(14)
                             .background(Color.themeSurface, in: .rect(cornerRadius: 12))
                             .overlay {
@@ -54,6 +60,7 @@ struct BookingFormView: View {
                         }
 
                         TextField("Describe your symptoms, duration, or any specific concerns…", text: $model.complaints, axis: .vertical)
+                            .focused($focusedField, equals: .complaints)
                             .lineLimit(5...7)
                             .padding(14)
                             .background(Color.themeSurface, in: .rect(cornerRadius: 12))
@@ -104,7 +111,7 @@ struct BookingFormView: View {
             .frame(maxWidth: .infinity)
             .hospitalyActionBar()
         }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground($focusedField)
         .navigationTitle("Appointment Details")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(viewModel.isSubmitting)

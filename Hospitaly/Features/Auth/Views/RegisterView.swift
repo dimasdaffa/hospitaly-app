@@ -20,7 +20,10 @@ struct RegisterView: View {
     let onRegistered: (LoginRequest) -> Void
 
     var body: some View {
-        AuthLayout(title: "Create your account", subtitle: "Register for access to Hospitaly’s patient services.") {
+        AuthLayout(
+            title: "Create your account", subtitle: "Register for access to Hospitaly’s patient services.",
+            focusedField: $focusedField
+        ) {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Sign Up")
                     .font(.title2.bold())

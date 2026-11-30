@@ -7,9 +7,10 @@
 
 import SwiftUI
 
-struct AuthLayout<FormContent: View>: View {
+struct AuthLayout<FormContent: View, Field: Hashable>: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey
+    let focusedField: FocusState<Field?>.Binding
     @ViewBuilder let form: () -> FormContent
 
     var body: some View {
@@ -51,7 +52,7 @@ struct AuthLayout<FormContent: View>: View {
             .scrollDismissesKeyboard(.interactively)
             .ignoresSafeArea(.container, edges: .top)
         }
-        .background { Theme.roseCanvas.ignoresSafeArea() }
+        .hospitalyKeyboardBackground(focusedField)
     }
 }
 
@@ -77,7 +78,9 @@ extension View {
 }
 
 #Preview {
-    AuthLayout(title: "Welcome back", subtitle: "Sign in to your patient account.") {
+    @Previewable @FocusState var focusedField: Bool?
+
+    AuthLayout(title: "Welcome back", subtitle: "Sign in to your patient account.", focusedField: $focusedField) {
         Text("Sign In")
             .font(.title2.bold())
     }

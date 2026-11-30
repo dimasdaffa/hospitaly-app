@@ -240,6 +240,7 @@ Hospitaly/                                  # iOS repository root
 │           ├── Theme.swift                    # Color palette, layout tokens, and glass surfaces
 │           ├── Components/
 │           │   ├── CrimsonHeaderBackdrop.swift # Crimson gradient and curved highlights
+│           │   ├── KeyboardDismissBackground.swift # Releases input focus on background taps
 │           │   ├── LoadingStateView.swift       # Bundled Lottie loader in page and compact sizes
 │           │   ├── PullToRefreshModifier.swift # Refresh on scroll release with feature-owned feedback
 │           │   ├── PrimaryActionButton.swift    # Shared primary action button
