@@ -55,6 +55,7 @@ struct InboxView: View {
                 .labelStyle(.iconOnly)
             }
         }
+        .toolbarVisibility(showsCompose ? .hidden : .visible, for: .tabBar)
         .sheet(isPresented: $showsCompose, onDismiss: openSelectedPeer) {
             NavigationStack {
                 MessageDoctorPickerView(loadDoctors: loadDoctors, patientID: patientID) { peer in

@@ -108,10 +108,12 @@ struct MainTabView: View {
                     ConversationView(
                         peer: peer, patientID: profile.id, actions: messageActions, onInboxChanged: refreshInbox
                     )
+                    .toolbarVisibility(.hidden, for: .tabBar)
                 }
             }
         } else {
             ContentUnavailableView("Messages Unavailable", systemImage: MainTab.chat.symbol)
+                .toolbarVisibility(.visible, for: .tabBar)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.themeCanvas.ignoresSafeArea())
         }
@@ -140,6 +142,7 @@ struct MainTabView: View {
             }
         }
         .toolbarVisibility(.visible, for: .navigationBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     private var home: some View {
@@ -158,6 +161,7 @@ struct MainTabView: View {
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
+        .toolbarVisibility(isNotificationsPresented ? .hidden : .visible, for: .tabBar)
         .sheet(isPresented: $isNotificationsPresented, onDismiss: openNotificationAppointment) {
             if let loadNotifications, let markNotificationRead {
                 NavigationStack {

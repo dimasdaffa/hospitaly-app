@@ -56,7 +56,9 @@ struct DocumentsView: View {
         }
         .navigationDestination(for: Route.self) { route in
             switch route {
-            case .history: DocumentHistoryView(actions: actions)
+            case .history:
+                DocumentHistoryView(actions: actions)
+                    .toolbarVisibility(.hidden, for: .tabBar)
             }
         }
         .sheet(item: $form) { form in
