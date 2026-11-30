@@ -65,7 +65,6 @@ struct ProfileView: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .background { Theme.roseCanvas.ignoresSafeArea() }
-        .toolbarVisibility(.visible, for: .tabBar)
         .navigationTitle("Profile")
         .navigationBarTitleDisplayMode(.large)
         .navigationDestination(for: Route.self, destination: destination)
@@ -229,7 +228,6 @@ struct ProfileView: View {
             }
         }
         .toolbarVisibility(.visible, for: .navigationBar)
-        .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     private func signOut() {

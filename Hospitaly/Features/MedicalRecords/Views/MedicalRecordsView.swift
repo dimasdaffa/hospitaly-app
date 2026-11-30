@@ -39,10 +39,7 @@ struct MedicalRecordsView: View {
             prompt: "Search medical records"
         )
         .autocorrectionDisabled()
-        .navigationDestination(for: MedicalRecordEntry.Route.self) { route in
-            destination(route)
-                .toolbarVisibility(.hidden, for: .tabBar)
-        }
+        .navigationDestination(for: MedicalRecordEntry.Route.self, destination: destination)
         .task(id: loadAttempt) { await model.load(using: actions.loadHistory) }
     }
 

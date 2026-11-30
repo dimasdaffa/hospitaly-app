@@ -36,7 +36,6 @@ struct DoctorListView: View {
     var body: some View {
         NavigationStack(path: $path) {
             directory
-                .toolbarVisibility(.visible, for: .tabBar)
                 .navigationTitle("Our Specialists")
                 .navigationBarTitleDisplayMode(.large)
                 .toolbar {
@@ -47,10 +46,7 @@ struct DoctorListView: View {
                         .labelStyle(.iconOnly)
                     }
                 }
-                .navigationDestination(for: DoctorRoute.self) { route in
-                    destination(route)
-                        .toolbarVisibility(.hidden, for: .tabBar)
-                }
+                .navigationDestination(for: DoctorRoute.self, destination: destination)
         }
         .tint(Color.themePrimary)
         .onChange(of: searchRequest, initial: true) { _, request in

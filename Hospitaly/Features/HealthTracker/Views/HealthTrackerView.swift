@@ -79,7 +79,6 @@ struct HealthTrackerView: View {
             VitalLogHistoryView(model: viewModel) {
                 await viewModel.load(using: actions.load)
             }
-            .toolbarVisibility(.hidden, for: .tabBar)
         }
         .task(id: model.filter) { await model.load(using: actions.load) }
     }

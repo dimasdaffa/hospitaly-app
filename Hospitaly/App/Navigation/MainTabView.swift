@@ -18,6 +18,7 @@ struct MainTabView: View {
     @State private var doctorPath: [DoctorRoute] = []
     @State private var doctorSearchRequest: DoctorListView.SearchRequest?
     @State private var chatPath: [MessagePeer] = []
+    @State private var isComposePresented = false
     @State private var profilePath: [ProfileView.Route] = []
     @State private var homePath = NavigationPath()
     @State private var demoAppointments = Appointment.samples
@@ -63,6 +64,10 @@ struct MainTabView: View {
                         .toolbarVisibility(.hidden, for: .navigationBar)
                         .navigationDestination(for: HomeRoute.self, destination: homeDestination)
                 }
+                .toolbarVisibility(
+                    homePath.isEmpty && !isNotificationsPresented && notificationAppointmentID == nil ? .visible : .hidden,
+                    for: .tabBar
+                )
             }
 
             Tab(MainTab.doctors.title, systemImage: MainTab.doctors.symbol, value: MainTab.doctors) {
@@ -74,15 +79,18 @@ struct MainTabView: View {
                     appointmentManagement: appointmentManagement,
                     searchRequest: doctorSearchRequest
                 )
+                .toolbarVisibility(doctorPath.isEmpty ? .visible : .hidden, for: .tabBar)
             }
 
             Tab(MainTab.chat.title, systemImage: MainTab.chat.symbol, value: MainTab.chat) {
                 chat
+                    .toolbarVisibility(chatPath.isEmpty && !isComposePresented ? .visible : .hidden, for: .tabBar)
             }
             .badge(inbox.unreadCount)
 
             Tab(MainTab.profile.title, systemImage: MainTab.profile.symbol, value: MainTab.profile) {
                 profileTab
+                    .toolbarVisibility(profilePath.isEmpty ? .visible : .hidden, for: .tabBar)
             }
         }
     }
@@ -101,19 +109,17 @@ struct MainTabView: View {
         if let messageActions {
             NavigationStack(path: $chatPath) {
                 InboxView(
-                    model: inbox, patientID: profile.id, isActive: selection == .chat && chatPath.isEmpty,
+                    showsCompose: $isComposePresented, model: inbox, patientID: profile.id, isActive: selection == .chat && chatPath.isEmpty,
                     actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread
                 )
                 .navigationDestination(for: MessagePeer.self) { peer in
                     ConversationView(
                         peer: peer, patientID: profile.id, actions: messageActions, onInboxChanged: refreshInbox
                     )
-                    .toolbarVisibility(.hidden, for: .tabBar)
                 }
             }
         } else {
             ContentUnavailableView("Messages Unavailable", systemImage: MainTab.chat.symbol)
-                .toolbarVisibility(.visible, for: .tabBar)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.themeCanvas.ignoresSafeArea())
         }
@@ -142,7 +148,6 @@ struct MainTabView: View {
             }
         }
         .toolbarVisibility(.visible, for: .navigationBar)
-        .toolbarVisibility(.hidden, for: .tabBar)
     }
 
     private var home: some View {
@@ -161,7 +166,6 @@ struct MainTabView: View {
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
-        .toolbarVisibility(isNotificationsPresented ? .hidden : .visible, for: .tabBar)
         .sheet(isPresented: $isNotificationsPresented, onDismiss: openNotificationAppointment) {
             if let loadNotifications, let markNotificationRead {
                 NavigationStack {
@@ -212,8 +216,8 @@ struct MainTabView: View {
 
     private func openNotificationAppointment() {
         guard let appointmentID = notificationAppointmentID else { return }
-        notificationAppointmentID = nil
         homePath.append(HomeRoute.appointments(nil, appointmentID: appointmentID))
+        notificationAppointmentID = nil
     }
 
     private func openFollowUp(_ doctor: Doctor) {

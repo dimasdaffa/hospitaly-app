@@ -15,9 +15,9 @@ struct InboxView: View {
     }
 
     @State private var searchRetry = 0
-    @State private var showsCompose = false
     @State private var selectedPeer: MessagePeer?
 
+    @Binding var showsCompose: Bool
     let model: InboxViewModel
     let patientID: UUID
     let isActive: Bool
@@ -55,7 +55,6 @@ struct InboxView: View {
                 .labelStyle(.iconOnly)
             }
         }
-        .toolbarVisibility(showsCompose ? .hidden : .visible, for: .tabBar)
         .sheet(isPresented: $showsCompose, onDismiss: openSelectedPeer) {
             NavigationStack {
                 MessageDoctorPickerView(loadDoctors: loadDoctors, patientID: patientID) { peer in
@@ -166,9 +165,11 @@ struct InboxView: View {
 }
 
 #Preview("Inbox") {
+    @Previewable @State var showsCompose = false
+
     NavigationStack {
         InboxView(
-            model: InboxViewModel(), patientID: MessagePeer.samplePatientID, isActive: true,
+            showsCompose: $showsCompose, model: InboxViewModel(), patientID: MessagePeer.samplePatientID, isActive: true,
             actions: .preview, loadDoctors: { [.messageSample] }, onOpenPeer: { _ in }
         )
     }
@@ -176,9 +177,11 @@ struct InboxView: View {
 }
 
 #Preview("Empty Inbox") {
+    @Previewable @State var showsCompose = false
+
     NavigationStack {
         InboxView(
-            model: InboxViewModel(), patientID: MessagePeer.samplePatientID, isActive: true,
+            showsCompose: $showsCompose, model: InboxViewModel(), patientID: MessagePeer.samplePatientID, isActive: true,
             actions: .emptyPreview, loadDoctors: { [] }, onOpenPeer: { _ in }
         )
     }
