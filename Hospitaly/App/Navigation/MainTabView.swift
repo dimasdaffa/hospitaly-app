@@ -113,7 +113,7 @@ struct MainTabView: View {
                 InboxView(
                     showsCompose: $isComposePresented, model: inbox, patientID: profile.id, isActive: selection == .chat && chatPath.isEmpty,
                     actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread,
-                    onOpenAssistant: assistantActions != nil ? openAssistant : nil
+                    onOpenAssistant: openAssistantAction
                 )
                 .navigationDestination(for: MessagePeer.self) { peer in
                     ConversationView(
@@ -172,7 +172,7 @@ struct MainTabView: View {
             onSeeAll: { openAppointments() },
             onOpenAppointment: { openAppointments(presenting: $0) },
             onOpenNotifications: canOpenNotifications ? { isNotificationsPresented = true } : nil,
-            onOpenAssistant: assistantActions != nil ? openAssistant : nil,
+            onOpenAssistant: openAssistantAction,
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
@@ -240,6 +240,11 @@ struct MainTabView: View {
         return { doctor in
             if let peer = MessagePeer(doctor: doctor) { openThread(peer) }
         }
+    }
+
+    private var openAssistantAction: (() -> Void)? {
+        guard assistantActions != nil else { return nil }
+        return { openAssistant() }
     }
 
     private func openThread(_ peer: MessagePeer) {
