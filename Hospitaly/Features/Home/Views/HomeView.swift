@@ -33,6 +33,7 @@ struct HomeView: View {
     let onSeeAll: () -> Void
     let onOpenAppointment: (AppointmentPresentation) -> Void
     let onOpenNotifications: (() -> Void)?
+    var onOpenAssistant: (() -> Void)? = nil
     var shortcuts: [Shortcut] = []
     var carePlanActions: CarePlanActions? = nil
 
@@ -223,6 +224,10 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: Theme.sectionSpacing) {
             doctorSearch
 
+            if let onOpenAssistant {
+                AssistantPromptStripView(action: onOpenAssistant)
+            }
+
             if !shortcuts.isEmpty { careShortcuts }
 
             if let carePlanActions {
@@ -344,6 +349,7 @@ struct HomeView: View {
         loadAppointments: { Appointment.samples },
         onBook: {}, onSearchDoctors: { _ in }, onSeeAll: {}, onOpenAppointment: { _ in },
         onOpenNotifications: {},
+        onOpenAssistant: {},
         shortcuts: [
             .init(title: "Appointments", symbol: "calendar.badge.clock", action: {}),
             .init(title: "Health Tracker", symbol: "waveform.path.ecg", action: {}),

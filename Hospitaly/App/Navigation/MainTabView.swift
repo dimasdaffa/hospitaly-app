@@ -17,7 +17,7 @@ struct MainTabView: View {
     @State private var selection: MainTab = .home
     @State private var doctorPath: [DoctorRoute] = []
     @State private var doctorSearchRequest: DoctorListView.SearchRequest?
-    @State private var chatPath: [MessagePeer] = []
+    @State private var chatPath = NavigationPath()
     @State private var isComposePresented = false
     @State private var profilePath: [ProfileView.Route] = []
     @State private var homePath = NavigationPath()
@@ -111,13 +111,19 @@ struct MainTabView: View {
             NavigationStack(path: $chatPath) {
                 InboxView(
                     showsCompose: $isComposePresented, model: inbox, patientID: profile.id, isActive: selection == .chat && chatPath.isEmpty,
-                    actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread
+                    actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread,
+                    onOpenAssistant: openAssistant
                 )
                 .navigationDestination(for: MessagePeer.self) { peer in
                     ConversationView(
                         peer: peer, patientID: profile.id, actions: messageActions,
                         onInboxChanged: { await refreshInbox(force: true) }
                     )
+                }
+                .navigationDestination(for: AssistantRoute.self) { _ in
+                    AssistantChatView { recommended in
+                        openFollowUp(recommended.toDoctor())
+                    }
                 }
             }
         } else {
@@ -165,6 +171,7 @@ struct MainTabView: View {
             onSeeAll: { openAppointments() },
             onOpenAppointment: { openAppointments(presenting: $0) },
             onOpenNotifications: canOpenNotifications ? { isNotificationsPresented = true } : nil,
+            onOpenAssistant: openAssistant,
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
@@ -237,7 +244,17 @@ struct MainTabView: View {
     private func openThread(_ peer: MessagePeer) {
         guard peer.id != profile.id else { return }
         inbox.query = ""
-        chatPath = [peer]
+        var next = NavigationPath()
+        next.append(peer)
+        chatPath = next
+        selection = .chat
+    }
+
+    private func openAssistant() {
+        inbox.query = ""
+        var next = NavigationPath()
+        next.append(AssistantRoute.chat)
+        chatPath = next
         selection = .chat
     }
 
