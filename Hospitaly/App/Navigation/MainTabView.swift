@@ -77,6 +77,7 @@ struct MainTabView: View {
                     setFavorite: setFavorite,
                     loadAppointments: loadAppointments, bookAppointment: bookAppointment,
                     appointmentManagement: appointmentManagement,
+                    onChat: openChatAction,
                     searchRequest: doctorSearchRequest
                 )
                 .toolbarVisibility(doctorPath.isEmpty ? .visible : .hidden, for: .tabBar)

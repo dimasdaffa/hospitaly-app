@@ -19,16 +19,19 @@ struct DoctorDetailView: View {
     @State private var section: Section = .appointment
 
     let loadDetails: (@MainActor (String, ClosedRange<Date>) async throws -> DoctorDetailData)?
+    var onChat: ((Doctor) -> Void)? = nil
     let onContinue: (Doctor, AppointmentSlot) -> Void
 
     init(
         doctor: Doctor,
         appointments: [Appointment],
         loadDetails: (@MainActor (String, ClosedRange<Date>) async throws -> DoctorDetailData)? = nil,
+        onChat: ((Doctor) -> Void)? = nil,
         onContinue: @escaping (Doctor, AppointmentSlot) -> Void
     ) {
         _viewModel = State(initialValue: DoctorDetailViewModel(doctor: doctor, appointments: appointments))
         self.loadDetails = loadDetails
+        self.onChat = onChat
         self.onContinue = onContinue
     }
 
@@ -38,7 +41,21 @@ struct DoctorDetailView: View {
                 DoctorProfileHeader(doctor: viewModel.doctor)
                     .padding(.horizontal, Theme.contentInset)
                     .padding(.top, 12)
-                    .padding(.bottom, 22)
+                    .padding(.bottom, canMessage ? 12 : 22)
+
+                if canMessage {
+                    Button(action: openChat) {
+                        Label("Message Doctor", systemImage: "bubble.left.and.text.bubble.right")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(Color.themeCrimsonInk)
+                            .frame(maxWidth: .infinity, minHeight: 46)
+                            .hospitalyGlassSurface(in: RoundedRectangle(cornerRadius: 16))
+                            .contentShape(.rect(cornerRadius: 16))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, Theme.contentInset)
+                    .padding(.bottom, 18)
+                }
 
                 detailPanel
             }
@@ -69,6 +86,14 @@ struct DoctorDetailView: View {
 
     private var canBook: Bool {
         viewModel.doctor.canBookDemoSlot || viewModel.hasBookableSlots
+    }
+
+    private var canMessage: Bool {
+        onChat != nil && viewModel.doctor.userId != nil
+    }
+
+    private func openChat() {
+        onChat?(viewModel.doctor)
     }
 
     private var detailPanel: some View {
@@ -196,6 +221,12 @@ struct DoctorDetailView: View {
 #Preview("Available") {
     NavigationStack {
         DoctorDetailView(doctor: Doctor.samples[0], appointments: []) { _, _ in }
+    }
+}
+
+#Preview("With Message Action") {
+    NavigationStack {
+        DoctorDetailView(doctor: .messageSample, appointments: [], onChat: { _ in }) { _, _ in }
     }
 }
 

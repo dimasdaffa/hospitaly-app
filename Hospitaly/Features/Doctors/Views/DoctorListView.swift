@@ -23,6 +23,7 @@ struct DoctorListView: View {
     @FocusState private var isSearchFocused: Bool
     @State private var viewModel = DoctorListViewModel()
     @State private var availabilityRevision = 0
+    @State private var isPullRefreshing = false
 
     @Binding var path: [DoctorRoute]
     @Binding var demoAppointments: [Appointment]
@@ -32,6 +33,7 @@ struct DoctorListView: View {
     var loadAppointments: (@MainActor () async throws -> [Appointment])? = nil
     var bookAppointment: (@MainActor (BookingRequest, Doctor) async throws -> Appointment)? = nil
     var appointmentManagement: AppointmentManagement? = nil
+    var onChat: ((Doctor) -> Void)? = nil
     var searchRequest: SearchRequest? = nil
 
     var body: some View {
@@ -69,7 +71,9 @@ struct DoctorListView: View {
     private func destination(_ route: DoctorRoute) -> some View {
         switch route {
         case .detail(let doctor):
-            DoctorDetailView(doctor: doctor, appointments: demoAppointments, loadDetails: loadDoctorDetails) {
+            DoctorDetailView(
+                doctor: doctor, appointments: demoAppointments, loadDetails: loadDoctorDetails, onChat: onChat
+            ) {
                 updatedDoctor, slot in
                 path.append(.booking(updatedDoctor, slot))
             }
@@ -123,6 +127,8 @@ struct DoctorListView: View {
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
             .pullToRefresh(isEnabled: !viewModel.isLoading) {
+                isPullRefreshing = true
+                defer { isPullRefreshing = false }
                 await viewModel.load(force: true, using: loadDirectory)
             }
             .hospitalyKeyboardBackground($isSearchFocused)
@@ -134,6 +140,12 @@ struct DoctorListView: View {
 
     @ViewBuilder
     private var directoryContent: some View {
+        if isPullRefreshing && viewModel.phase != .loading {
+            LoadingStateView("Refreshing doctors…")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+        }
+
         switch viewModel.phase {
         case .loading:
             LoadingStateView(viewModel.doctors.isEmpty ? "Loading doctors…" : "Refreshing doctors…")

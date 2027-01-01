@@ -104,6 +104,11 @@ struct NotificationsView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, viewModel.notifications.isEmpty ? 40 : 6)
         case .loaded:
+            if viewModel.isLoading {
+                LoadingStateView("Refreshing notifications…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
             if viewModel.notifications.isEmpty {
                 ContentUnavailableView(
                     "No Notifications", systemImage: "bell",

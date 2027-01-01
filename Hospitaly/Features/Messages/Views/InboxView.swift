@@ -17,6 +17,7 @@ struct InboxView: View {
     @FocusState private var isSearchFocused: Bool
     @State private var searchRetry = 0
     @State private var selectedPeer: MessagePeer?
+    @State private var isPullRefreshing = false
 
     @Binding var showsCompose: Bool
     let model: InboxViewModel
@@ -39,7 +40,11 @@ struct InboxView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.interactively)
-        .pullToRefresh(isEnabled: canPullToRefresh) { await refresh() }
+        .pullToRefresh(isEnabled: canPullToRefresh) {
+            isPullRefreshing = true
+            defer { isPullRefreshing = false }
+            await refresh()
+        }
         .hospitalyKeyboardBackground($isSearchFocused)
         .navigationTitle("Messages")
         .navigationBarTitleDisplayMode(.large)
@@ -83,6 +88,12 @@ struct InboxView: View {
         let rows = searching ? (hasCurrentResults ? model.searchResults : []) : model.conversations
         let phase = searching && !hasCurrentResults
             ? .loading : (searching ? model.searchPhase : model.phase)
+
+        if isPullRefreshing && phase != .loading {
+            LoadingStateView(searching ? "Searching…" : "Refreshing messages…")
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+        }
 
         switch phase {
         case .loading:
