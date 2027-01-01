@@ -11,13 +11,16 @@ struct AssistantChatView: View {
     @FocusState private var isComposerFocused: Bool
     @State private var viewModel: AssistantViewModel
 
-    let onSelectDoctor: (AssistantRecommendedDoctor) -> Void
+    let actions: AssistantActions
+    let onSelectDoctor: (Doctor) -> Void
 
     init(
         messages: [AssistantMessage] = [.welcome],
-        onSelectDoctor: @escaping (AssistantRecommendedDoctor) -> Void
+        actions: AssistantActions = .preview,
+        onSelectDoctor: @escaping (Doctor) -> Void
     ) {
         _viewModel = State(initialValue: AssistantViewModel(messages: messages))
+        self.actions = actions
         self.onSelectDoctor = onSelectDoctor
     }
 
@@ -122,7 +125,9 @@ struct AssistantChatView: View {
 
             if !outgoing {
                 ForEach(message.recommendedDoctors) { doctor in
-                    AssistantDoctorCardView(doctor: doctor, onSelect: onSelectDoctor)
+                    AssistantDoctorCardView(doctor: doctor) { recommended in
+                        onSelectDoctor(actions.displayDoctor(recommended))
+                    }
                 }
 
                 if !message.citations.isEmpty {
@@ -179,7 +184,7 @@ struct AssistantChatView: View {
 
             ForEach(viewModel.starterPrompts, id: \.self) { prompt in
                 Button {
-                    Task { await viewModel.sendPrompt(prompt) }
+                    Task { await viewModel.sendPrompt(prompt, using: actions) }
                 } label: {
                     HStack {
                         Text(prompt)
@@ -225,7 +230,7 @@ struct AssistantChatView: View {
                     .disabled(viewModel.isThinking)
 
                 Button {
-                    Task { await viewModel.send() }
+                    Task { await viewModel.send(using: actions) }
                 } label: {
                     Label("Send Message", systemImage: "arrow.up")
                         .labelStyle(.iconOnly)

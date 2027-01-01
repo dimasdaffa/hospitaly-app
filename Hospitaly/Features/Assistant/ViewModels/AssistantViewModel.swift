@@ -16,6 +16,8 @@ final class AssistantViewModel {
     var isThinking = false
     var errorMessage: String?
 
+    private let conversationID = UUID().uuidString
+
     let starterPrompts: [String] = [
         "Chest feels fluttery — which specialist?",
         "BPJS referral requirements",
@@ -39,10 +41,7 @@ final class AssistantViewModel {
         messages.count == 1 && !isThinking
     }
 
-    func sendPrompt(
-        _ prompt: String,
-        using responder: @escaping @Sendable (String) async throws -> AssistantMessage = AssistantMockResponder.reply
-    ) async {
+    func sendPrompt(_ prompt: String, using actions: AssistantActions) async {
         let cleaned = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty, !isThinking else { return }
 
@@ -53,16 +52,16 @@ final class AssistantViewModel {
         defer { isThinking = false }
 
         do {
-            let response = try await responder(cleaned)
+            let response = try await actions.send(cleaned, conversationID)
             messages.append(response)
+        } catch is CancellationError {
+            return
         } catch {
-            errorMessage = "Care Assistant couldn’t respond right now. Please try again."
+            errorMessage = error.patientMessage("Care Assistant couldn’t respond right now. Please try again.")
         }
     }
 
-    func send(
-        using responder: @escaping @Sendable (String) async throws -> AssistantMessage = AssistantMockResponder.reply
-    ) async {
-        await sendPrompt(draft, using: responder)
+    func send(using actions: AssistantActions) async {
+        await sendPrompt(draft, using: actions)
     }
 }

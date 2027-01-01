@@ -42,6 +42,7 @@ struct MainTabView: View {
     var healthTrackerActions: HealthTrackerActions? = nil
     var medicalRecordsActions: MedicalRecordsActions? = nil
     var messageActions: MessageActions? = nil
+    var assistantActions: AssistantActions? = nil
     var documentsActions: DocumentsActions? = nil
     var profileSettings: ProfileSettingsActions? = nil
     var profileAvatarURL: URL? = nil
@@ -112,7 +113,7 @@ struct MainTabView: View {
                 InboxView(
                     showsCompose: $isComposePresented, model: inbox, patientID: profile.id, isActive: selection == .chat && chatPath.isEmpty,
                     actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread,
-                    onOpenAssistant: openAssistant
+                    onOpenAssistant: assistantActions != nil ? openAssistant : nil
                 )
                 .navigationDestination(for: MessagePeer.self) { peer in
                     ConversationView(
@@ -121,8 +122,8 @@ struct MainTabView: View {
                     )
                 }
                 .navigationDestination(for: AssistantRoute.self) { _ in
-                    AssistantChatView { recommended in
-                        openFollowUp(recommended.toDoctor())
+                    if let assistantActions {
+                        AssistantChatView(actions: assistantActions, onSelectDoctor: openFollowUp)
                     }
                 }
             }
@@ -171,7 +172,7 @@ struct MainTabView: View {
             onSeeAll: { openAppointments() },
             onOpenAppointment: { openAppointments(presenting: $0) },
             onOpenNotifications: canOpenNotifications ? { isNotificationsPresented = true } : nil,
-            onOpenAssistant: openAssistant,
+            onOpenAssistant: assistantActions != nil ? openAssistant : nil,
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
@@ -283,6 +284,7 @@ struct MainTabView: View {
         healthTrackerActions: .preview,
         medicalRecordsActions: .preview,
         messageActions: .preview,
+        assistantActions: .preview,
         documentsActions: .preview,
         profileSettings: .preview
     )

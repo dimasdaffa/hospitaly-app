@@ -20,6 +20,7 @@ struct RootView: View {
     let healthService: HealthService
     let medicalRecordsService: MedicalRecordsService
     let messageService: MessageService
+    let assistantService: AssistantService
     let documentService: DocumentService
 
     var body: some View {
@@ -58,6 +59,7 @@ struct RootView: View {
                     healthTrackerActions: HealthTrackerActions(load: loadHealthReadings, save: saveHealthReading),
                     medicalRecordsActions: medicalRecordsActions,
                     messageActions: messageActions,
+                    assistantActions: assistantActions,
                     documentsActions: documentsActions,
                     profileSettings: profileSettings,
                     profileAvatarURL: session.profileAvatarURL(profile)
@@ -221,6 +223,19 @@ struct RootView: View {
         )
     }
 
+    private var assistantActions: AssistantActions {
+        AssistantActions(
+            send: { message, conversationID in
+                try await session.withPatientToken {
+                    try await assistantService.triage(
+                        message: message, conversationID: conversationID, token: $0
+                    )
+                }
+            },
+            displayDoctor: { assistantService.displayDoctor($0) }
+        )
+    }
+
     private var documentsActions: DocumentsActions {
         DocumentsActions(
             load: {
@@ -300,6 +315,7 @@ struct RootView: View {
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
        medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       assistantService: AssistantService(client: client),
        documentService: DocumentService(client: client))
 }
 
@@ -316,6 +332,7 @@ struct RootView: View {
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
        medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       assistantService: AssistantService(client: client),
        documentService: DocumentService(client: client))
 }
 
@@ -332,5 +349,6 @@ struct RootView: View {
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
        medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       assistantService: AssistantService(client: client),
        documentService: DocumentService(client: client))
 }
