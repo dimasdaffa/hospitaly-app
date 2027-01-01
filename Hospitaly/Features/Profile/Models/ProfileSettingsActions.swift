@@ -17,6 +17,7 @@ struct ProfileSettingsActions {
     var isBiometricLockEnabled: Bool = false
     var biometricErrorMessage: String? = nil
     var setBiometricLock: (@MainActor (Bool) async -> Bool)? = nil
+    var supportsPasswordChange: Bool = true
 }
 
 extension ProfileSettingsActions {

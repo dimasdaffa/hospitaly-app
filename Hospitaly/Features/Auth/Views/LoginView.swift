@@ -17,14 +17,23 @@ struct LoginView: View {
     @State private var viewModel = LoginViewModel()
     @State private var showsRegistration = false
     @State private var didRegister = false
+    @State private var isAppleSigningIn = false
+    @State private var currentAppleNonce: String?
+    @State private var appleErrorMessage: String?
 
     let onSignIn: @MainActor (LoginRequest) async throws -> Void
     let onCheckConnection: @MainActor () async throws -> Void
     var onRegister: (@MainActor (RegisterRequest) async throws -> String)?
-    // ponytail: UI-slice hooks; wire to AuthService + SessionStore when adding POST /api/auth/apple.
-    var isAppleSigningIn = false
-    var onAppleRequest: ((ASAuthorizationAppleIDRequest) -> Void)? = nil
-    var onAppleCompletion: ((Result<ASAuthorization, Error>) -> Void)? = nil
+    var onSignInWithApple: (@MainActor (ASAuthorizationAppleIDCredential, String) async throws -> Void)? = nil
+    var previewAppleLoading = false
+
+    private var showsAppleLoading: Bool {
+        isAppleSigningIn || previewAppleLoading
+    }
+
+    private var isBusy: Bool {
+        viewModel.isSigningIn || showsAppleLoading
+    }
 
     var body: some View {
         if showsRegistration, let onRegister {
@@ -71,9 +80,9 @@ struct LoginView: View {
                     .focused($focusedField, equals: .password)
                     .hospitalyAuthField(symbol: "lock", isFocused: focusedField == .password)
             }
-            .disabled(model.isSigningIn)
+            .disabled(isBusy)
 
-            if let message = model.errorMessage {
+            if let message = appleErrorMessage ?? model.errorMessage {
                 Label(message, systemImage: "exclamationmark.circle")
                     .font(.footnote)
                     .foregroundStyle(Color.themeCrimsonInk)
@@ -87,18 +96,13 @@ struct LoginView: View {
                 title: model.isSigningIn ? "Signing In…" : "Sign In",
                 icon: "arrow.right", cornerRadius: 27, isLoading: model.isSigningIn, action: signIn
             )
-            .disabled(!model.canSignIn)
+            .disabled(!model.canSignIn || showsAppleLoading)
 
             AppleSignInSection(
                 isDisabled: model.isSigningIn,
-                isLoading: isAppleSigningIn,
-                onRequest: { request in
-                    focusedField = nil
-                    onAppleRequest?(request)
-                },
-                onCompletion: { result in
-                    onAppleCompletion?(result)
-                }
+                isLoading: showsAppleLoading,
+                onRequest: prepareAppleRequest,
+                onCompletion: handleAppleAuthorization
             )
 
             if onRegister != nil {
@@ -115,7 +119,7 @@ struct LoginView: View {
                 }
                 .font(.subheadline)
                 .frame(maxWidth: .infinity)
-                .disabled(model.isSigningIn)
+                .disabled(isBusy)
             }
 
             #if DEBUG
@@ -143,10 +147,52 @@ struct LoginView: View {
     #endif
 
     private func signIn() {
-        guard viewModel.canSignIn else { return }
+        guard viewModel.canSignIn, !showsAppleLoading else { return }
         focusedField = nil
         didRegister = false
+        appleErrorMessage = nil
         Task { await viewModel.signIn(using: onSignIn) }
+    }
+
+    private func prepareAppleRequest(_ request: ASAuthorizationAppleIDRequest) {
+        focusedField = nil
+        didRegister = false
+        appleErrorMessage = nil
+        let nonce = AppleSignInCoordinator.randomNonce()
+        currentAppleNonce = nonce
+        request.requestedScopes = [.fullName, .email]
+        request.nonce = AppleSignInCoordinator.sha256Hex(nonce)
+    }
+
+    private func handleAppleAuthorization(_ result: Result<ASAuthorization, Error>) {
+        switch result {
+        case .success(let authorization):
+            guard let onSignInWithApple,
+                  let credential = authorization.credential as? ASAuthorizationAppleIDCredential,
+                  let rawNonce = currentAppleNonce else {
+                currentAppleNonce = nil
+                appleErrorMessage = "Couldn’t sign in with Apple. Try again."
+                return
+            }
+            currentAppleNonce = nil
+            isAppleSigningIn = true
+            Task {
+                defer { isAppleSigningIn = false }
+                do {
+                    try await onSignInWithApple(credential, rawNonce)
+                } catch is CancellationError {
+                    return
+                } catch {
+                    appleErrorMessage = error.patientMessage("Couldn’t sign in with Apple. Try again.")
+                }
+            }
+        case .failure(let error):
+            currentAppleNonce = nil
+            if (error as? ASAuthorizationError)?.code == .canceled {
+                return
+            }
+            appleErrorMessage = "Couldn’t sign in with Apple. Try again."
+        }
     }
 }
 
@@ -159,6 +205,6 @@ struct LoginView: View {
         onSignIn: { _ in },
         onCheckConnection: {},
         onRegister: { $0.email },
-        isAppleSigningIn: true
+        previewAppleLoading: true
     )
 }

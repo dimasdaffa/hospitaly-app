@@ -5,6 +5,7 @@
 //  Created by DIMAS DAFFA ERNANDA on 23/11/26.
 //
 
+import AuthenticationServices
 import Foundation
 import SwiftUI
 
@@ -40,7 +41,8 @@ struct RootView: View {
                 LoginView(
                     onSignIn: session.signIn,
                     onCheckConnection: session.checkConnection,
-                    onRegister: session.register
+                    onRegister: session.register,
+                    onSignInWithApple: session.signInWithApple
                 )
             case .signedIn(let profile):
                 MainTabView(
@@ -74,6 +76,9 @@ struct RootView: View {
                 onEnable: enableBiometricOptIn,
                 onNotNow: session.dismissBiometricOptIn
             )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+            session.handleAppleCredentialRevoked()
         }
         .task {
             if session.phase == .restoring {
@@ -253,7 +258,8 @@ struct RootView: View {
             availableBiometric: session.availableBiometric,
             isBiometricLockEnabled: session.isBiometricLockEnabled,
             biometricErrorMessage: session.biometricSettingsError,
-            setBiometricLock: session.setBiometricLock
+            setBiometricLock: session.setBiometricLock,
+            supportsPasswordChange: session.supportsPasswordChange
         )
     }
 
@@ -288,6 +294,7 @@ struct RootView: View {
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
         biometricAuthenticator: .unavailable,
+        appleCoordinator: .preview,
         phase: .signedOut
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
@@ -303,6 +310,7 @@ struct RootView: View {
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
         biometricAuthenticator: .unavailable,
+        appleCoordinator: .preview,
         phase: .locked(.faceID, errorMessage: nil)
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
@@ -318,6 +326,7 @@ struct RootView: View {
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
         biometricAuthenticator: .unavailable,
+        appleCoordinator: .preview,
         phase: .restoreFailed("Could not reach the server. Check your connection and try again.")
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),

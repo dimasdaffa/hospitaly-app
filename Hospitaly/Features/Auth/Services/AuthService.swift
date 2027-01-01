@@ -23,6 +23,12 @@ struct AuthService {
         return response.token
     }
 
+    func signInWithApple(_ request: AppleSignInRequest) async throws -> String {
+        let response: LoginResponse = try await client.post("api/auth/apple", body: request)
+        guard !response.token.isEmpty else { throw APIError.invalidPayload }
+        return response.token
+    }
+
     func checkConnection() async throws {
         try await client.checkConnection()
     }

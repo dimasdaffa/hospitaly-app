@@ -13,6 +13,7 @@ struct TokenStore {
 
     private let service = "com.dimasdaffa.Hospitaly.session"
     private let profileService = "com.dimasdaffa.Hospitaly.profile"
+    private let appleUserService = "com.dimasdaffa.Hospitaly.appleUser"
 
     private func query(service: String) -> [String: Any] {
         [
@@ -49,11 +50,25 @@ struct TokenStore {
         try saveData(data, service: profileService)
     }
 
+    func readAppleUserID() -> String? {
+        guard let data = try? readData(service: appleUserService),
+              let userID = String(data: data, encoding: .utf8), !userID.isEmpty else {
+            return nil
+        }
+        return userID
+    }
+
+    func saveAppleUserID(_ userID: String) throws {
+        try saveData(Data(userID.utf8), service: appleUserService)
+    }
+
     func remove() throws {
         let tokenStatus = SecItemDelete(query(service: service) as CFDictionary)
         let profileStatus = SecItemDelete(query(service: profileService) as CFDictionary)
+        let appleStatus = SecItemDelete(query(service: appleUserService) as CFDictionary)
         guard tokenStatus == errSecSuccess || tokenStatus == errSecItemNotFound,
-              profileStatus == errSecSuccess || profileStatus == errSecItemNotFound else {
+              profileStatus == errSecSuccess || profileStatus == errSecItemNotFound,
+              appleStatus == errSecSuccess || appleStatus == errSecItemNotFound else {
             throw TokenStoreError.unavailable
         }
     }
