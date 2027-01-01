@@ -56,6 +56,7 @@
         "ENABLE_PREVIEWS": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE[config=Debug]": "Config/Hospitaly-Debug-Info.plist",
+        "INFOPLIST_KEY_NSFaceIDUsageDescription": "Hospitaly uses Face ID to protect access to your appointments and health records.",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UILaunchScreen_Generation": "YES",

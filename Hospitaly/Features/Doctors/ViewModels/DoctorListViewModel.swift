@@ -28,12 +28,16 @@ final class DoctorListViewModel {
     private var loadedFilters: DoctorDirectoryFilters?
     private var loadedPage = 1
 
+    private static let freshWindow: TimeInterval = 120
+
     private(set) var phase: Phase = .loading
+    private(set) var isLoading = false
     private(set) var loadAttempt = 0
     private(set) var favoriteDoctorIDs: Set<Doctor.ID> = []
     private(set) var savingFavoriteIDs: Set<Doctor.ID> = []
     var favoriteError: String?
     @ObservationIgnored private var currentRequest: UUID?
+    @ObservationIgnored private var lastLoadedAt: Date?
 
     init(doctors: [Doctor]? = nil) {
         if let doctors {
@@ -60,16 +64,30 @@ final class DoctorListViewModel {
 
     func load(
         debouncingSearch: Bool = false,
+        force: Bool = false,
         using request: @MainActor (Int, DoctorDirectoryFilters) async throws -> DoctorDirectoryPage
     ) async {
         guard !Task.isCancelled else { return }
         let requestedFilters = filters
         let requestedPage = page
+        let isSameQuery = loadedFilters == requestedFilters && loadedPage == requestedPage
+        if !force, isSameQuery, phase == .loaded, let lastLoadedAt,
+           Date.now.timeIntervalSince(lastLoadedAt) < Self.freshWindow {
+            return
+        }
+        let hasExistingData = isSameQuery && !doctors.isEmpty
         let previous = phase
         let id = UUID()
         currentRequest = id
-        if loadedFilters != requestedFilters || loadedPage != requestedPage { doctors = [] }
-        phase = .loading
+        if !isSameQuery { doctors = [] }
+        if !hasExistingData { phase = .loading }
+        isLoading = true
+        defer {
+            if currentRequest == id {
+                currentRequest = nil
+                isLoading = false
+            }
+        }
 
         do {
             if debouncingSearch && loadedFilters?.search != requestedFilters.search && !requestedFilters.search.isEmpty {
@@ -88,19 +106,27 @@ final class DoctorListViewModel {
             favoriteDoctorIDs = Set(result.doctors.filter(\.isFavorite).map(\.id))
             loadedFilters = requestedFilters
             loadedPage = requestedPage
+            lastLoadedAt = .now
             phase = .loaded
         } catch {
             guard currentRequest == id, filters == requestedFilters, page == requestedPage else { return }
-            phase = Task.isCancelled || error is CancellationError ? previous : .failed(error.patientMessage(
-                "Try loading the doctor directory again.",
-                rejected: "Clear your search and filters, then try again.",
-                missing: "The doctor directory is currently unavailable. Try again in a moment."
-            ))
+            if Task.isCancelled || error is CancellationError {
+                phase = previous
+            } else if hasExistingData && !force {
+                phase = .loaded
+            } else {
+                phase = .failed(error.patientMessage(
+                    "Try loading the doctor directory again.",
+                    rejected: "Clear your search and filters, then try again.",
+                    missing: "The doctor directory is currently unavailable. Try again in a moment."
+                ))
+            }
         }
     }
 
     func retry() {
-        guard phase != .loading, savingFavoriteIDs.isEmpty else { return }
+        guard !isLoading, savingFavoriteIDs.isEmpty else { return }
+        lastLoadedAt = nil
         loadAttempt += 1
     }
 
@@ -114,7 +140,7 @@ final class DoctorListViewModel {
     func toggleFavorite(
         _ doctorID: Doctor.ID, using request: (@MainActor (String, Bool) async throws -> Void)?
     ) async {
-        guard phase != .loading, !Task.isCancelled, savingFavoriteIDs.insert(doctorID).inserted else { return }
+        guard !isLoading, !Task.isCancelled, savingFavoriteIDs.insert(doctorID).inserted else { return }
         let shouldFavorite = !favoriteDoctorIDs.contains(doctorID)
         defer { savingFavoriteIDs.remove(doctorID) }
 
@@ -125,7 +151,10 @@ final class DoctorListViewModel {
             } else {
                 favoriteDoctorIDs.remove(doctorID)
             }
-            if request != nil { loadAttempt += 1 }
+            if request != nil {
+                lastLoadedAt = nil
+                loadAttempt += 1
+            }
         } catch where !Task.isCancelled && !(error is CancellationError) {
             favoriteError = error.patientMessage(
                 "Your favorites couldn’t be updated. Try again.",

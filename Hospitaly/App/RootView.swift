@@ -9,6 +9,8 @@ import Foundation
 import SwiftUI
 
 struct RootView: View {
+    @State private var optInBiometric: BiometricKind?
+
     let session: SessionStore
     let doctorService: DoctorService
     let appointmentService: AppointmentService
@@ -24,6 +26,14 @@ struct RootView: View {
             switch session.phase {
             case .restoring:
                 LoadingStateView("Restoring session…")
+            case .locked(let biometric, let errorMessage):
+                BiometricLockView(
+                    biometric: biometric,
+                    isUnlocking: session.isUnlockingBiometric,
+                    errorMessage: errorMessage,
+                    onUnlock: unlockWithBiometrics,
+                    onSignInWithPassword: session.discardSavedSession
+                )
             case .restoreFailed(let message):
                 restoreError(message)
             case .signedOut:
@@ -53,6 +63,18 @@ struct RootView: View {
             }
         }
         .tint(.themePrimary)
+        .onChange(of: session.pendingBiometricOptIn, initial: true) { _, next in
+            optInBiometric = next
+        }
+        .sheet(item: $optInBiometric, onDismiss: session.dismissBiometricOptIn) { biometric in
+            BiometricOptInSheet(
+                biometric: biometric,
+                isEnabling: session.isEnablingBiometricOptIn,
+                errorMessage: session.biometricOptInError,
+                onEnable: enableBiometricOptIn,
+                onNotNow: session.dismissBiometricOptIn
+            )
+        }
         .task {
             if session.phase == .restoring {
                 await session.restore()
@@ -227,8 +249,20 @@ struct RootView: View {
             },
             saveNotificationSettings: { settings in
                 try await session.withPatientToken { try await notificationService.updateSettings(settings, token: $0) }
-            }
+            },
+            availableBiometric: session.availableBiometric,
+            isBiometricLockEnabled: session.isBiometricLockEnabled,
+            biometricErrorMessage: session.biometricSettingsError,
+            setBiometricLock: session.setBiometricLock
         )
+    }
+
+    private func unlockWithBiometrics() {
+        Task { await session.unlockWithBiometrics() }
+    }
+
+    private func enableBiometricOptIn() {
+        Task { await session.enableBiometricFromOptIn() }
     }
 
     private func restoreError(_ message: String) -> some View {
@@ -253,7 +287,23 @@ struct RootView: View {
         authService: AuthService(client: client),
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
+        biometricAuthenticator: .unavailable,
         phase: .signedOut
+    ), doctorService: DoctorService(client: client),
+       appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
+       carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
+       medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       documentService: DocumentService(client: client))
+}
+
+#Preview("Locked") {
+    let client = APIClient(baseURL: URL(filePath: "/preview"))
+    RootView(session: SessionStore(
+        authService: AuthService(client: client),
+        profileService: ProfileService(client: client),
+        tokenStore: TokenStore(account: "preview"),
+        biometricAuthenticator: .unavailable,
+        phase: .locked(.faceID, errorMessage: nil)
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
@@ -267,6 +317,7 @@ struct RootView: View {
         authService: AuthService(client: client),
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
+        biometricAuthenticator: .unavailable,
         phase: .restoreFailed("Could not reach the server. Check your connection and try again.")
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),

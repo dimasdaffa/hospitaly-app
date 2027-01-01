@@ -31,8 +31,8 @@ struct NotificationsView: View {
             .frame(maxWidth: Theme.dashboardWidth)
             .frame(maxWidth: .infinity)
         }
-        .pullToRefresh(isEnabled: viewModel.phase != .loading && viewModel.markingReadID == nil) {
-            await viewModel.load(using: loadNotifications)
+        .pullToRefresh(isEnabled: !viewModel.isLoading && viewModel.markingReadID == nil) {
+            await viewModel.load(force: true, using: loadNotifications)
         }
         .safeAreaInset(edge: .top, spacing: 0) {
             if let error = viewModel.readError {
@@ -48,7 +48,7 @@ struct NotificationsView: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Refresh", systemImage: "arrow.clockwise", action: reload)
-                    .disabled(viewModel.phase == .loading || viewModel.markingReadID != nil)
+                    .disabled(viewModel.isLoading || viewModel.markingReadID != nil)
             }
         }
         .task { await viewModel.load(using: loadNotifications) }
@@ -104,6 +104,11 @@ struct NotificationsView: View {
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, viewModel.notifications.isEmpty ? 40 : 6)
         case .loaded:
+            if viewModel.isLoading {
+                LoadingStateView("Refreshing notifications…")
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
             if viewModel.notifications.isEmpty {
                 ContentUnavailableView(
                     "No Notifications", systemImage: "bell",
@@ -184,7 +189,7 @@ struct NotificationsView: View {
         }
         .buttonStyle(.plain)
         .hospitalyPanel()
-        .disabled(viewModel.phase == .loading || viewModel.markingReadID != nil)
+        .disabled(viewModel.isLoading || viewModel.markingReadID != nil)
     }
 
     private func presentation(
@@ -205,7 +210,7 @@ struct NotificationsView: View {
     }
 
     private func reload() {
-        Task { await viewModel.load(using: loadNotifications) }
+        Task { await viewModel.load(force: true, using: loadNotifications) }
     }
 }
 

@@ -117,44 +117,53 @@ struct APIClient: Sendable {
             request.httpBody = body
         }
 
-        let data: Data
-        let response: URLResponse
+        for attempt in 0...1 {
+            let data: Data
+            let response: URLResponse
 
-        do {
-            (data, response) = try await session.data(for: request)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch let error as URLError where error.code == .notConnectedToInternet {
-            throw APIError.offline
-        } catch let error as URLError where error.code == .timedOut {
-            throw APIError.timedOut
-        } catch {
-            throw APIError.connectionFailed
-        }
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw APIError.invalidResponse
-        }
-
-        let status = httpResponse.statusCode
-        guard (200..<300).contains(status) else {
-            Self.logger.debug("Request failed with HTTP \(status, privacy: .public)")
-            if status == 422,
-               let body = try? JSONDecoder().decode(ErrorBody.self, from: data),
-               body.reason == "The parameter value could not be converted to the required type" {
-                throw APIError.invalidRouteParameter
+            do {
+                (data, response) = try await session.data(for: request)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch let error as URLError where error.code == .cancelled {
+                throw CancellationError()
+            } catch let error as URLError where error.code == .notConnectedToInternet {
+                throw APIError.offline
+            } catch let error as URLError where error.code == .timedOut {
+                throw APIError.timedOut
+            } catch {
+                throw APIError.connectionFailed
             }
-            throw APIError.httpStatus(status)
+
+            guard let httpResponse = response as? HTTPURLResponse else {
+                throw APIError.invalidResponse
+            }
+
+            let status = httpResponse.statusCode
+            guard (200..<300).contains(status) else {
+                if method == "GET", attempt == 0, status == 502 || status == 503 {
+                    Self.logger.debug("Retrying GET after HTTP \(status, privacy: .public)")
+                    try await Task.sleep(for: .milliseconds(400))
+                    continue
+                }
+                Self.logger.debug("Request failed with HTTP \(status, privacy: .public)")
+                if status == 422,
+                   let body = try? JSONDecoder().decode(ErrorBody.self, from: data),
+                   body.reason == "The parameter value could not be converted to the required type" {
+                    throw APIError.invalidRouteParameter
+                }
+                throw APIError.httpStatus(status)
+            }
+
+            if let mediaType {
+                guard httpResponse.mimeType?.caseInsensitiveCompare(mediaType) == .orderedSame,
+                      !data.isEmpty else { throw APIError.invalidPayload }
+            }
+
+            return data
         }
 
-        if let mediaType {
-            guard httpResponse.mimeType?.caseInsensitiveCompare(mediaType) == .orderedSame,
-                  !data.isEmpty else { throw APIError.invalidPayload }
-        }
-
-        return data
+        throw APIError.connectionFailed
     }
 
     private func decode<Response: Decodable>(_ data: Data) throws -> Response {

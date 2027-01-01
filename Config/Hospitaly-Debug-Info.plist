@@ -24,5 +24,7 @@
     </dict>
     <key>NSLocalNetworkUsageDescription</key>
     <string>Hospitaly connects to your local RS Permata Sehat development server.</string>
+    <key>NSFaceIDUsageDescription</key>
+    <string>Hospitaly uses Face ID to protect access to your appointments and health records.</string>
 </dict>
 </plist>

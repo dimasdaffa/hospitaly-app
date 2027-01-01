@@ -14,14 +14,36 @@ struct SecuritySettingsView: View {
 
     @FocusState private var focusedField: Field?
     @State private var model = ChangePasswordViewModel()
+    @State private var isBiometricEnabled: Bool
+    @State private var isUpdatingBiometric = false
+
+    let biometric: BiometricKind?
+    let confirmedBiometricEnabled: Bool
+    let biometricErrorMessage: String?
+    let onSetBiometricLock: (@MainActor (Bool) async -> Bool)?
     let changePassword: @MainActor (ChangePasswordRequest) async throws -> Void
+
+    init(
+        biometric: BiometricKind? = nil,
+        isBiometricEnabled: Bool = false,
+        biometricErrorMessage: String? = nil,
+        onSetBiometricLock: (@MainActor (Bool) async -> Bool)? = nil,
+        changePassword: @escaping @MainActor (ChangePasswordRequest) async throws -> Void
+    ) {
+        self.biometric = biometric
+        self.confirmedBiometricEnabled = isBiometricEnabled
+        self._isBiometricEnabled = State(initialValue: isBiometricEnabled)
+        self.biometricErrorMessage = biometricErrorMessage
+        self.onSetBiometricLock = onSetBiometricLock
+        self.changePassword = changePassword
+    }
 
     var body: some View {
         @Bindable var model = model
 
         Form {
             Section {
-                Label("Change Password", systemImage: "lock.shield")
+                Label("Account Security", systemImage: "lock.shield")
                     .font(.title3.bold())
                     .foregroundStyle(Color.themeSurface)
                     .padding(18)
@@ -33,16 +55,44 @@ struct SecuritySettingsView: View {
                     .listRowBackground(Color.clear)
             }
 
+            if let biometric {
+                Section {
+                    Toggle(isOn: $isBiometricEnabled) {
+                        Label("\(biometric.displayName) Lock", systemImage: biometric.symbolName)
+                    }
+                    .tint(Color.themePrimary)
+                    .disabled(isUpdatingBiometric)
+                    .onChange(of: confirmedBiometricEnabled) { _, updated in
+                        isBiometricEnabled = updated
+                    }
+                    .onChange(of: isBiometricEnabled) { _, newValue in
+                        handleBiometricToggle(newValue)
+                    }
+
+                    if let biometricErrorMessage {
+                        Label(biometricErrorMessage, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Color.themeCrimsonInk)
+                    }
+                } header: {
+                    Text("App Lock")
+                } footer: {
+                    Text("Require \(biometric.displayName) or your device passcode when opening Hospitaly.")
+                }
+            }
+
             Section {
-                SecureField("Current Password", text: $model.currentPassword)
+                PasswordField("Current Password", text: $model.currentPassword)
                     .focused($focusedField, equals: .currentPassword)
                     .textContentType(.password)
-                SecureField("New Password", text: $model.newPassword)
+                PasswordField("New Password", text: $model.newPassword)
                     .focused($focusedField, equals: .newPassword)
                     .textContentType(.newPassword)
-                SecureField("Confirm New Password", text: $model.confirmation)
+                PasswordField("Confirm New Password", text: $model.confirmation)
                     .focused($focusedField, equals: .confirmation)
                     .textContentType(.newPassword)
+            } header: {
+                Text("Change Password")
             } footer: {
                 Text("Use at least 8 characters for your new password.")
             }
@@ -90,10 +140,32 @@ struct SecuritySettingsView: View {
         }
         return nil
     }
+
+    private func handleBiometricToggle(_ newValue: Bool) {
+        guard let onSetBiometricLock, !isUpdatingBiometric, newValue != confirmedBiometricEnabled else { return }
+        isUpdatingBiometric = true
+        Task {
+            let finalValue = await onSetBiometricLock(newValue)
+            isBiometricEnabled = finalValue
+            isUpdatingBiometric = false
+        }
+    }
 }
 
-#Preview {
+#Preview("Face ID (Default Off)") {
     NavigationStack {
-        SecuritySettingsView(changePassword: { _ in })
+        SecuritySettingsView(biometric: .faceID, changePassword: { _ in })
+    }
+}
+
+#Preview("Touch ID (Enabled)") {
+    NavigationStack {
+        SecuritySettingsView(biometric: .touchID, isBiometricEnabled: true, changePassword: { _ in })
+    }
+}
+
+#Preview("No Biometrics") {
+    NavigationStack {
+        SecuritySettingsView(biometric: nil, changePassword: { _ in })
     }
 }

@@ -68,7 +68,7 @@ struct RegisterView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 field("Password", symbol: "lock", focus: .password) {
-                    SecureField("Password", text: $model.password, prompt: Text(""))
+                    PasswordField("Password", text: $model.password, prompt: Text(""))
                         .textContentType(.newPassword)
                         .submitLabel(.next)
                         .onSubmit { focusedField = .confirmation }
@@ -80,7 +80,7 @@ struct RegisterView: View {
             }
 
             field("Confirm Password", symbol: "lock", focus: .confirmation) {
-                SecureField("Confirm Password", text: $model.confirmation, prompt: Text(""))
+                PasswordField("Confirm Password", text: $model.confirmation, prompt: Text(""))
                     .textContentType(.newPassword)
                     .submitLabel(.go)
                     .onSubmit(register)

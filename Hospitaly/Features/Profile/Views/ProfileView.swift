@@ -25,7 +25,7 @@ struct ProfileView: View {
             switch self {
             case .personal: "Manage your biodata"
             case .documents: "Insurance and patient documents"
-            case .security: "Change your password"
+            case .security: "Biometrics and password"
             case .notifications: "Appointment alerts and updates"
             case .help: nil
             }
@@ -216,7 +216,15 @@ struct ProfileView: View {
             case .documents:
                 if let documents { DocumentsView(actions: documents) }
             case .security:
-                if let settings { SecuritySettingsView(changePassword: settings.changePassword) }
+                if let settings {
+                    SecuritySettingsView(
+                        biometric: settings.availableBiometric,
+                        isBiometricEnabled: settings.isBiometricLockEnabled,
+                        biometricErrorMessage: settings.biometricErrorMessage,
+                        onSetBiometricLock: settings.setBiometricLock,
+                        changePassword: settings.changePassword
+                    )
+                }
             case .notifications:
                 if let settings {
                     NotificationSettingsView(

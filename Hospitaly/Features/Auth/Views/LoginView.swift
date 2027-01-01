@@ -59,7 +59,7 @@ struct LoginView: View {
                     .onSubmit { focusedField = .password }
                     .hospitalyAuthField(symbol: "envelope", isFocused: focusedField == .email)
 
-                SecureField("Password", text: $model.password)
+                PasswordField("Password", text: $model.password)
                     .textContentType(.password)
                     .submitLabel(.go)
                     .onSubmit(signIn)

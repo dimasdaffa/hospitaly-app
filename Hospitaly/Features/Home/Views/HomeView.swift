@@ -49,7 +49,7 @@ struct HomeView: View {
             .pullToRefresh(isEnabled: isActive && !viewModel.isLoading && !carePlan.isLoading) {
                 isPullRefreshing = true
                 defer { isPullRefreshing = false }
-                await refresh()
+                await refresh(force: true)
             }
             .ignoresSafeArea(.container, edges: .top)
         }
@@ -228,7 +228,7 @@ struct HomeView: View {
             if let carePlanActions {
                 CarePlanView(
                     viewModel: carePlan,
-                    onRetry: { Task { await carePlan.load(using: carePlanActions.load) } },
+                    onRetry: { Task { await carePlan.load(force: true, using: carePlanActions.load) } },
                     onMarkTaken: { entry in
                         Task { await carePlan.markTaken(entry, using: carePlanActions.markTaken) }
                     },
@@ -326,13 +326,13 @@ struct HomeView: View {
     }
 
     private func retryAppointment() {
-        Task { await viewModel.loadNextAppointment(using: loadAppointments) }
+        Task { await viewModel.loadNextAppointment(force: true, using: loadAppointments) }
     }
 
-    private func refresh() async {
-        async let appointmentRefresh: Void = viewModel.loadNextAppointment(using: loadAppointments)
+    private func refresh(force: Bool = false) async {
+        async let appointmentRefresh: Void = viewModel.loadNextAppointment(force: force, using: loadAppointments)
         if let carePlanActions {
-            await carePlan.load(using: carePlanActions.load)
+            await carePlan.load(force: force, using: carePlanActions.load)
         }
         _ = await appointmentRefresh
     }

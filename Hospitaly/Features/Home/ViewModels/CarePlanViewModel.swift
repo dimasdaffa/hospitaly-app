@@ -16,19 +16,30 @@ final class CarePlanViewModel {
         case failed(String)
     }
 
+    private static let freshWindow: TimeInterval = 30
+
     private(set) var phase: Phase
     private(set) var savingID: CarePlanEntry.ID?
     private(set) var saveError: String?
     private(set) var isLoading = false
     private(set) var refreshError: String?
     @ObservationIgnored private var currentRequest: UUID?
+    @ObservationIgnored private var lastLoadedAt: Date?
+    @ObservationIgnored private var loadedDay: String?
 
     init(phase: Phase = .loading) {
         self.phase = phase
     }
 
-    func load(using request: @MainActor (String) async throws -> [CarePlanEntry]) async {
+    func load(
+        force: Bool = false, using request: @MainActor (String) async throws -> [CarePlanEntry]
+    ) async {
         guard savingID == nil, !Task.isCancelled else { return }
+        let today = ClinicDate.dayString(.now)
+        if !force, case .loaded = phase, loadedDay == today, let lastLoadedAt,
+           Date.now.timeIntervalSince(lastLoadedAt) < Self.freshWindow {
+            return
+        }
         let previous = phase
         let requestID = UUID()
         currentRequest = requestID
@@ -42,10 +53,12 @@ final class CarePlanViewModel {
         }
 
         do {
-            let entries = try await request(ClinicDate.dayString(.now))
+            let entries = try await request(today)
             try Task.checkCancellation()
             guard currentRequest == requestID else { return }
             phase = .loaded(entries)
+            lastLoadedAt = .now
+            loadedDay = today
             refreshError = nil
             saveError = nil
         } catch is CancellationError {
@@ -55,7 +68,9 @@ final class CarePlanViewModel {
             if Task.isCancelled {
                 phase = previous
             } else if case .loaded = previous {
-                refreshError = error.patientMessage("Try refreshing today’s care plan.")
+                if force {
+                    refreshError = error.patientMessage("Try refreshing today’s care plan.")
+                }
             } else {
                 phase = .failed(error.patientMessage("Try loading today’s care plan again."))
             }
