@@ -25,7 +25,7 @@ struct ProfileView: View {
             switch self {
             case .personal: "Manage your biodata"
             case .documents: "Insurance and patient documents"
-            case .security: "Change your password"
+            case .security: "Biometrics and password"
             case .notifications: "Appointment alerts and updates"
             case .help: nil
             }

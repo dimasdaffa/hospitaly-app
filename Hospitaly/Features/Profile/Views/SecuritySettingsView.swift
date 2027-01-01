@@ -14,14 +14,34 @@ struct SecuritySettingsView: View {
 
     @FocusState private var focusedField: Field?
     @State private var model = ChangePasswordViewModel()
+    @State private var isBiometricEnabled: Bool
+
+    // ponytail: UI-slice default; drive from LAContext.biometryType when wiring LocalAuthentication.
+    let biometric: BiometricKind?
+    let biometricErrorMessage: String?
+    let onBiometricLockChange: ((Bool) -> Void)?
     let changePassword: @MainActor (ChangePasswordRequest) async throws -> Void
+
+    init(
+        biometric: BiometricKind? = .faceID,
+        isBiometricEnabled: Bool = false,
+        biometricErrorMessage: String? = nil,
+        onBiometricLockChange: ((Bool) -> Void)? = nil,
+        changePassword: @escaping @MainActor (ChangePasswordRequest) async throws -> Void
+    ) {
+        self.biometric = biometric
+        self._isBiometricEnabled = State(initialValue: isBiometricEnabled)
+        self.biometricErrorMessage = biometricErrorMessage
+        self.onBiometricLockChange = onBiometricLockChange
+        self.changePassword = changePassword
+    }
 
     var body: some View {
         @Bindable var model = model
 
         Form {
             Section {
-                Label("Change Password", systemImage: "lock.shield")
+                Label("Account Security", systemImage: "lock.shield")
                     .font(.title3.bold())
                     .foregroundStyle(Color.themeSurface)
                     .padding(18)
@@ -31,6 +51,28 @@ struct SecuritySettingsView: View {
                     }
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
+            }
+
+            if let biometric {
+                Section {
+                    Toggle(isOn: $isBiometricEnabled) {
+                        Label("\(biometric.displayName) Lock", systemImage: biometric.symbolName)
+                    }
+                    .tint(Color.themePrimary)
+                    .onChange(of: isBiometricEnabled) { _, newValue in
+                        onBiometricLockChange?(newValue)
+                    }
+
+                    if let biometricErrorMessage {
+                        Label(biometricErrorMessage, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Color.themeCrimsonInk)
+                    }
+                } header: {
+                    Text("App Lock")
+                } footer: {
+                    Text("Require \(biometric.displayName) or your device passcode when opening Hospitaly.")
+                }
             }
 
             Section {
@@ -43,6 +85,8 @@ struct SecuritySettingsView: View {
                 SecureField("Confirm New Password", text: $model.confirmation)
                     .focused($focusedField, equals: .confirmation)
                     .textContentType(.newPassword)
+            } header: {
+                Text("Change Password")
             } footer: {
                 Text("Use at least 8 characters for your new password.")
             }
@@ -92,8 +136,20 @@ struct SecuritySettingsView: View {
     }
 }
 
-#Preview {
+#Preview("Face ID (Default Off)") {
     NavigationStack {
-        SecuritySettingsView(changePassword: { _ in })
+        SecuritySettingsView(biometric: .faceID, changePassword: { _ in })
+    }
+}
+
+#Preview("Touch ID (Enabled)") {
+    NavigationStack {
+        SecuritySettingsView(biometric: .touchID, isBiometricEnabled: true, changePassword: { _ in })
+    }
+}
+
+#Preview("No Biometrics") {
+    NavigationStack {
+        SecuritySettingsView(biometric: nil, changePassword: { _ in })
     }
 }
