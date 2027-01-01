@@ -16,7 +16,7 @@ final class AssistantViewModel {
     var isThinking = false
     var errorMessage: String?
 
-    private let conversationID = UUID().uuidString
+    private var conversationID = UUID().uuidString
 
     let starterPrompts: [String] = [
         "Chest feels fluttery — which specialist?",
@@ -39,6 +39,18 @@ final class AssistantViewModel {
 
     var showsStarterPrompts: Bool {
         messages.count == 1 && !isThinking
+    }
+
+    var canReset: Bool {
+        messages.count > 1 && !isThinking
+    }
+
+    func reset() {
+        guard !isThinking else { return }
+        messages = [.welcome]
+        draft = ""
+        errorMessage = nil
+        conversationID = UUID().uuidString
     }
 
     func sendPrompt(_ prompt: String, using actions: AssistantActions) async {

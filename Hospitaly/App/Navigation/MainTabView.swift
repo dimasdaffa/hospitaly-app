@@ -26,6 +26,7 @@ struct MainTabView: View {
     @State private var notificationAppointmentID: UUID?
     @State private var notifications = NotificationsViewModel()
     @State private var inbox = InboxViewModel()
+    @State private var assistant = AssistantViewModel()
 
     let profile: UserProfile
     let onSignOut: @MainActor () throws -> Void
@@ -123,7 +124,7 @@ struct MainTabView: View {
                 }
                 .navigationDestination(for: AssistantRoute.self) { _ in
                     if let assistantActions {
-                        AssistantChatView(actions: assistantActions, onSelectDoctor: openFollowUp)
+                        AssistantChatView(viewModel: assistant, actions: assistantActions, onSelectDoctor: openFollowUp)
                     }
                 }
             }

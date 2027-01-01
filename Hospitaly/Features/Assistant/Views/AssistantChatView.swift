@@ -9,17 +9,17 @@ import SwiftUI
 
 struct AssistantChatView: View {
     @FocusState private var isComposerFocused: Bool
-    @State private var viewModel: AssistantViewModel
 
+    let viewModel: AssistantViewModel
     let actions: AssistantActions
     let onSelectDoctor: (Doctor) -> Void
 
     init(
-        messages: [AssistantMessage] = [.welcome],
+        viewModel: AssistantViewModel,
         actions: AssistantActions = .preview,
         onSelectDoctor: @escaping (Doctor) -> Void
     ) {
-        _viewModel = State(initialValue: AssistantViewModel(messages: messages))
+        self.viewModel = viewModel
         self.actions = actions
         self.onSelectDoctor = onSelectDoctor
     }
@@ -71,6 +71,13 @@ struct AssistantChatView: View {
         .toolbarVisibility(.visible, for: .navigationBar)
         .toolbar {
             ToolbarItem(placement: .principal) { header }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button("New Chat", systemImage: "square.and.pencil") {
+                    viewModel.reset()
+                }
+                .labelStyle(.iconOnly)
+                .disabled(!viewModel.canReset)
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { composer }
     }
@@ -254,14 +261,17 @@ struct AssistantChatView: View {
 
 #Preview("Care Assistant") {
     NavigationStack {
-        AssistantChatView(onSelectDoctor: { _ in })
+        AssistantChatView(viewModel: AssistantViewModel(), onSelectDoctor: { _ in })
     }
     .tint(Color.themePrimary)
 }
 
 #Preview("Triage & Emergency") {
     NavigationStack {
-        AssistantChatView(messages: AssistantMessage.sampleTriageConversation, onSelectDoctor: { _ in })
+        AssistantChatView(
+            viewModel: AssistantViewModel(messages: AssistantMessage.sampleTriageConversation),
+            onSelectDoctor: { _ in }
+        )
     }
     .tint(Color.themePrimary)
 }
