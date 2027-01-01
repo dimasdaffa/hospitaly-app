@@ -21,6 +21,7 @@ struct SecuritySettingsView: View {
     let confirmedBiometricEnabled: Bool
     let biometricErrorMessage: String?
     let onSetBiometricLock: (@MainActor (Bool) async -> Bool)?
+    let supportsPasswordChange: Bool
     let changePassword: @MainActor (ChangePasswordRequest) async throws -> Void
 
     init(
@@ -28,6 +29,7 @@ struct SecuritySettingsView: View {
         isBiometricEnabled: Bool = false,
         biometricErrorMessage: String? = nil,
         onSetBiometricLock: (@MainActor (Bool) async -> Bool)? = nil,
+        supportsPasswordChange: Bool = true,
         changePassword: @escaping @MainActor (ChangePasswordRequest) async throws -> Void
     ) {
         self.biometric = biometric
@@ -35,6 +37,7 @@ struct SecuritySettingsView: View {
         self._isBiometricEnabled = State(initialValue: isBiometricEnabled)
         self.biometricErrorMessage = biometricErrorMessage
         self.onSetBiometricLock = onSetBiometricLock
+        self.supportsPasswordChange = supportsPasswordChange
         self.changePassword = changePassword
     }
 
@@ -81,32 +84,43 @@ struct SecuritySettingsView: View {
                 }
             }
 
-            Section {
-                PasswordField("Current Password", text: $model.currentPassword)
-                    .focused($focusedField, equals: .currentPassword)
-                    .textContentType(.password)
-                PasswordField("New Password", text: $model.newPassword)
-                    .focused($focusedField, equals: .newPassword)
-                    .textContentType(.newPassword)
-                PasswordField("Confirm New Password", text: $model.confirmation)
-                    .focused($focusedField, equals: .confirmation)
-                    .textContentType(.newPassword)
-            } header: {
-                Text("Change Password")
-            } footer: {
-                Text("Use at least 8 characters for your new password.")
-            }
-
-            if let message = securityMessage {
+            if supportsPasswordChange {
                 Section {
-                    Text(message)
-                        .font(.footnote)
-                        .foregroundStyle(Color.themePrimary)
+                    PasswordField("Current Password", text: $model.currentPassword)
+                        .focused($focusedField, equals: .currentPassword)
+                        .textContentType(.password)
+                    PasswordField("New Password", text: $model.newPassword)
+                        .focused($focusedField, equals: .newPassword)
+                        .textContentType(.newPassword)
+                    PasswordField("Confirm New Password", text: $model.confirmation)
+                        .focused($focusedField, equals: .confirmation)
+                        .textContentType(.newPassword)
+                } header: {
+                    Text("Change Password")
+                } footer: {
+                    Text("Use at least 8 characters for your new password.")
                 }
-            } else if model.didChange {
+
+                if let message = securityMessage {
+                    Section {
+                        Text(message)
+                            .font(.footnote)
+                            .foregroundStyle(Color.themePrimary)
+                    }
+                } else if model.didChange {
+                    Section {
+                        Label("Password updated.", systemImage: "checkmark.circle")
+                            .foregroundStyle(Color.themeAvailableText)
+                    }
+                }
+            } else {
                 Section {
-                    Label("Password updated.", systemImage: "checkmark.circle")
-                        .foregroundStyle(Color.themeAvailableText)
+                    Label("Signed in with Apple", systemImage: "apple.logo")
+                        .foregroundStyle(Color.themeText)
+                } header: {
+                    Text("Sign-In Method")
+                } footer: {
+                    Text("Your sign-in credentials are managed by your Apple Account. You can still use App Lock above.")
                 }
             }
         }
@@ -119,13 +133,15 @@ struct SecuritySettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(model.isSaving)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            PrimaryActionButton(title: model.isSaving ? "Updating…" : "Update Password", isLoading: model.isSaving) {
-                Task { await model.save(using: changePassword) }
+            if supportsPasswordChange {
+                PrimaryActionButton(title: model.isSaving ? "Updating…" : "Update Password", isLoading: model.isSaving) {
+                    Task { await model.save(using: changePassword) }
+                }
+                .disabled(!model.canSave)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 10)
+                .hospitalyActionBar()
             }
-            .disabled(!model.canSave)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 10)
-            .hospitalyActionBar()
         }
     }
 
@@ -167,5 +183,16 @@ struct SecuritySettingsView: View {
 #Preview("No Biometrics") {
     NavigationStack {
         SecuritySettingsView(biometric: nil, changePassword: { _ in })
+    }
+}
+
+#Preview("Apple Account (Face ID)") {
+    NavigationStack {
+        SecuritySettingsView(
+            biometric: .faceID,
+            isBiometricEnabled: true,
+            supportsPasswordChange: false,
+            changePassword: { _ in }
+        )
     }
 }

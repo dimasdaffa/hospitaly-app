@@ -5,6 +5,7 @@
 //  Created by DIMAS DAFFA ERNANDA on 23/11/26.
 //
 
+import AuthenticationServices
 import SwiftUI
 
 struct LoginView: View {
@@ -20,6 +21,10 @@ struct LoginView: View {
     let onSignIn: @MainActor (LoginRequest) async throws -> Void
     let onCheckConnection: @MainActor () async throws -> Void
     var onRegister: (@MainActor (RegisterRequest) async throws -> String)?
+    // ponytail: UI-slice hooks; wire to AuthService + SessionStore when adding POST /api/auth/apple.
+    var isAppleSigningIn = false
+    var onAppleRequest: ((ASAuthorizationAppleIDRequest) -> Void)? = nil
+    var onAppleCompletion: ((Result<ASAuthorization, Error>) -> Void)? = nil
 
     var body: some View {
         if showsRegistration, let onRegister {
@@ -84,6 +89,18 @@ struct LoginView: View {
             )
             .disabled(!model.canSignIn)
 
+            AppleSignInSection(
+                isDisabled: model.isSigningIn,
+                isLoading: isAppleSigningIn,
+                onRequest: { request in
+                    focusedField = nil
+                    onAppleRequest?(request)
+                },
+                onCompletion: { result in
+                    onAppleCompletion?(result)
+                }
+            )
+
             if onRegister != nil {
                 HStack(spacing: 6) {
                     Text("New to Hospitaly?")
@@ -135,4 +152,13 @@ struct LoginView: View {
 
 #Preview {
     LoginView(onSignIn: { _ in }, onCheckConnection: {}, onRegister: { $0.email })
+}
+
+#Preview("Apple Sign In Loading") {
+    LoginView(
+        onSignIn: { _ in },
+        onCheckConnection: {},
+        onRegister: { $0.email },
+        isAppleSigningIn: true
+    )
 }
