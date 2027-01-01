@@ -12,12 +12,21 @@ import Observation
 final class SessionStore {
     enum Phase: Equatable {
         case restoring
+        case locked(BiometricKind, errorMessage: String?)
         case signedOut
         case signedIn(UserProfile)
         case restoreFailed(String)
     }
 
     private(set) var phase: Phase
+    private(set) var isBiometricLockEnabled: Bool
+    private(set) var isUnlockingBiometric = false
+    private(set) var biometricSettingsError: String?
+    private(set) var pendingBiometricOptIn: BiometricKind?
+    private(set) var isEnablingBiometricOptIn = false
+    private(set) var biometricOptInError: String?
+
+    @ObservationIgnored private var activeToken: String?
     @ObservationIgnored private var isRestoring = false
     @ObservationIgnored private var isSigningIn = false
     @ObservationIgnored private var isRegistering = false
@@ -25,22 +34,37 @@ final class SessionStore {
     private let authService: AuthService
     private let profileService: ProfileService
     private let tokenStore: TokenStore
+    private let biometricAuthenticator: BiometricAuthenticator
+    private let defaults: UserDefaults
+
+    var availableBiometric: BiometricKind? {
+        biometricAuthenticator.availableBiometric()
+    }
+
+    private var biometricLockKey: String {
+        "hospitaly.biometricLock.\(tokenStore.account)"
+    }
 
     init(
         authService: AuthService,
         profileService: ProfileService,
         tokenStore: TokenStore,
+        biometricAuthenticator: BiometricAuthenticator = .live,
+        defaults: UserDefaults = .standard,
         phase: Phase = .restoring
     ) {
         self.authService = authService
         self.profileService = profileService
         self.tokenStore = tokenStore
+        self.biometricAuthenticator = biometricAuthenticator
+        self.defaults = defaults
         self.phase = phase
+        self.isBiometricLockEnabled = defaults.bool(forKey: "hospitaly.biometricLock.\(tokenStore.account)")
     }
 
     func restore() async {
         switch phase {
-        case .signedIn, .signedOut:
+        case .signedIn, .signedOut, .locked:
             return
         case .restoring, .restoreFailed:
             break
@@ -53,12 +77,25 @@ final class SessionStore {
 
         do {
             guard let token = try tokenStore.read() else {
+                setBiometricLockPreference(false)
                 phase = .signedOut
+                return
+            }
+
+            // ponytail: JWT stays encrypted at rest in Keychain (WhenUnlockedThisDeviceOnly) and is gated by LAContext on cold launch/restore. Upgrade to SecAccessControl(.userPresence) if per-item hardware ACL is ever required.
+            if isBiometricLockEnabled {
+                if let biometric = availableBiometric {
+                    phase = .locked(biometric, errorMessage: nil)
+                    await performBiometricUnlock(biometric: biometric)
+                } else {
+                    discardSavedSession()
+                }
                 return
             }
 
             let profile = try await patientProfile(token: token)
             try Task.checkCancellation()
+            activeToken = token
             phase = .signedIn(profile)
         } catch APIError.httpStatus(401) {
             discardSavedSession()
@@ -71,6 +108,11 @@ final class SessionStore {
         } catch {
             phase = .restoreFailed(error.patientMessage("Your session couldn’t be restored. Try again or sign in again."))
         }
+    }
+
+    func unlockWithBiometrics() async {
+        guard case .locked(let biometric, _) = phase, !isUnlockingBiometric else { return }
+        await performBiometricUnlock(biometric: biometric)
     }
 
     func signIn(_ request: LoginRequest) async throws {
@@ -88,12 +130,87 @@ final class SessionStore {
         let profile = try await patientProfile(token: token)
         try Task.checkCancellation()
         try tokenStore.save(token)
+        activeToken = token
+        biometricSettingsError = nil
         phase = .signedIn(profile)
+
+        if let biometric = availableBiometric,
+           !isBiometricLockEnabled,
+           !defaults.bool(forKey: biometricPromptKey(for: profile.id)) {
+            biometricOptInError = nil
+            pendingBiometricOptIn = biometric
+        }
     }
 
     func signOut() throws {
         try tokenStore.remove()
+        activeToken = nil
+        setBiometricLockPreference(false)
+        pendingBiometricOptIn = nil
+        biometricOptInError = nil
+        biometricSettingsError = nil
         phase = .signedOut
+    }
+
+    func setBiometricLock(_ enabled: Bool) async -> Bool {
+        biometricSettingsError = nil
+        guard enabled else {
+            setBiometricLockPreference(false)
+            return false
+        }
+
+        guard let biometric = availableBiometric else {
+            biometricSettingsError = BiometricAuthError.unavailable.localizedDescription
+            return false
+        }
+
+        do {
+            try await biometricAuthenticator.authenticate(
+                "Confirm \(biometric.displayName) to lock Hospitaly when opening the app."
+            )
+            setBiometricLockPreference(true)
+            if case .signedIn(let profile) = phase {
+                defaults.set(true, forKey: biometricPromptKey(for: profile.id))
+            }
+            return true
+        } catch BiometricAuthError.cancelled, is CancellationError {
+            return false
+        } catch {
+            biometricSettingsError = error.patientMessage("Couldn’t enable \(biometric.displayName). Try again.")
+            return false
+        }
+    }
+
+    func enableBiometricFromOptIn() async {
+        guard let biometric = pendingBiometricOptIn, !isEnablingBiometricOptIn else { return }
+        isEnablingBiometricOptIn = true
+        biometricOptInError = nil
+        defer { isEnablingBiometricOptIn = false }
+
+        do {
+            try await biometricAuthenticator.authenticate(
+                "Confirm \(biometric.displayName) to lock Hospitaly when opening the app."
+            )
+            setBiometricLockPreference(true)
+            if case .signedIn(let profile) = phase {
+                defaults.set(true, forKey: biometricPromptKey(for: profile.id))
+            }
+            pendingBiometricOptIn = nil
+        } catch BiometricAuthError.cancelled, is CancellationError {
+            return
+        } catch {
+            biometricOptInError = error.patientMessage(
+                "Couldn’t enable \(biometric.displayName) right now. You can turn it on later in Profile → Security."
+            )
+        }
+    }
+
+    func dismissBiometricOptIn() {
+        if case .signedIn(let profile) = phase {
+            defaults.set(true, forKey: biometricPromptKey(for: profile.id))
+        }
+        pendingBiometricOptIn = nil
+        biometricOptInError = nil
     }
 
     func discardSavedSession() {
@@ -122,7 +239,7 @@ final class SessionStore {
             guard updated.id == current.id, updated.role == "patient" else { throw APIError.invalidPayload }
             try Task.checkCancellation()
             guard case .signedIn(let active) = phase, active.id == current.id,
-                  try tokenStore.read() == token else { throw CancellationError() }
+                  activeToken == token else { throw CancellationError() }
             phase = .signedIn(updated)
         }
     }
@@ -149,7 +266,13 @@ final class SessionStore {
 
     func withPatientToken<Response>(_ request: @MainActor (String) async throws -> Response) async throws -> Response {
         guard case .signedIn = phase else { throw APIError.httpStatus(401) }
-        guard let token = try tokenStore.read() else {
+        let token: String
+        if let cached = activeToken {
+            token = cached
+        } else if let stored = try tokenStore.read() {
+            activeToken = stored
+            token = stored
+        } else {
             discardSavedSession()
             throw APIError.httpStatus(401)
         }
@@ -157,11 +280,69 @@ final class SessionStore {
         do {
             return try await request(token)
         } catch APIError.httpStatus(401) {
-            if !Task.isCancelled, (try? tokenStore.read()) == token {
+            if !Task.isCancelled, activeToken == token {
                 discardSavedSession()
             }
             throw APIError.httpStatus(401)
         }
+    }
+
+    private func performBiometricUnlock(biometric: BiometricKind) async {
+        guard !isUnlockingBiometric else { return }
+        isUnlockingBiometric = true
+        defer { isUnlockingBiometric = false }
+
+        phase = .locked(biometric, errorMessage: nil)
+
+        do {
+            try await biometricAuthenticator.authenticate(
+                "Unlock Hospitaly to access your appointments and health records."
+            )
+        } catch BiometricAuthError.cancelled, is CancellationError {
+            phase = .locked(biometric, errorMessage: nil)
+            return
+        } catch BiometricAuthError.unavailable {
+            discardSavedSession()
+            return
+        } catch {
+            phase = .locked(
+                biometric,
+                errorMessage: error.patientMessage("We couldn’t verify your identity. Try again or sign in with your password.")
+            )
+            return
+        }
+
+        do {
+            guard let token = try tokenStore.read() else {
+                discardSavedSession()
+                return
+            }
+
+            let profile = try await patientProfile(token: token)
+            try Task.checkCancellation()
+            guard case .locked = phase else { return }
+            activeToken = token
+            phase = .signedIn(profile)
+        } catch APIError.httpStatus(401) {
+            discardSavedSession()
+        } catch SessionError.patientAccountRequired {
+            discardSavedSession()
+        } catch TokenStoreError.invalidToken {
+            discardSavedSession()
+        } catch is CancellationError {
+            phase = .locked(biometric, errorMessage: nil)
+        } catch {
+            phase = .restoreFailed(error.patientMessage("Your session couldn’t be restored. Try again or sign in again."))
+        }
+    }
+
+    private func setBiometricLockPreference(_ enabled: Bool) {
+        isBiometricLockEnabled = enabled
+        defaults.set(enabled, forKey: biometricLockKey)
+    }
+
+    private func biometricPromptKey(for userID: UUID) -> String {
+        "hospitaly.biometricOptInPrompted.\(tokenStore.account).\(userID.uuidString)"
     }
 
     private func patientProfile(token: String) async throws -> UserProfile {

@@ -15,24 +15,26 @@ struct SecuritySettingsView: View {
     @FocusState private var focusedField: Field?
     @State private var model = ChangePasswordViewModel()
     @State private var isBiometricEnabled: Bool
+    @State private var isUpdatingBiometric = false
 
-    // ponytail: UI-slice default; drive from LAContext.biometryType when wiring LocalAuthentication.
     let biometric: BiometricKind?
+    let confirmedBiometricEnabled: Bool
     let biometricErrorMessage: String?
-    let onBiometricLockChange: ((Bool) -> Void)?
+    let onSetBiometricLock: (@MainActor (Bool) async -> Bool)?
     let changePassword: @MainActor (ChangePasswordRequest) async throws -> Void
 
     init(
-        biometric: BiometricKind? = .faceID,
+        biometric: BiometricKind? = nil,
         isBiometricEnabled: Bool = false,
         biometricErrorMessage: String? = nil,
-        onBiometricLockChange: ((Bool) -> Void)? = nil,
+        onSetBiometricLock: (@MainActor (Bool) async -> Bool)? = nil,
         changePassword: @escaping @MainActor (ChangePasswordRequest) async throws -> Void
     ) {
         self.biometric = biometric
+        self.confirmedBiometricEnabled = isBiometricEnabled
         self._isBiometricEnabled = State(initialValue: isBiometricEnabled)
         self.biometricErrorMessage = biometricErrorMessage
-        self.onBiometricLockChange = onBiometricLockChange
+        self.onSetBiometricLock = onSetBiometricLock
         self.changePassword = changePassword
     }
 
@@ -59,8 +61,12 @@ struct SecuritySettingsView: View {
                         Label("\(biometric.displayName) Lock", systemImage: biometric.symbolName)
                     }
                     .tint(Color.themePrimary)
+                    .disabled(isUpdatingBiometric)
+                    .onChange(of: confirmedBiometricEnabled) { _, updated in
+                        isBiometricEnabled = updated
+                    }
                     .onChange(of: isBiometricEnabled) { _, newValue in
-                        onBiometricLockChange?(newValue)
+                        handleBiometricToggle(newValue)
                     }
 
                     if let biometricErrorMessage {
@@ -76,13 +82,13 @@ struct SecuritySettingsView: View {
             }
 
             Section {
-                SecureField("Current Password", text: $model.currentPassword)
+                PasswordField("Current Password", text: $model.currentPassword)
                     .focused($focusedField, equals: .currentPassword)
                     .textContentType(.password)
-                SecureField("New Password", text: $model.newPassword)
+                PasswordField("New Password", text: $model.newPassword)
                     .focused($focusedField, equals: .newPassword)
                     .textContentType(.newPassword)
-                SecureField("Confirm New Password", text: $model.confirmation)
+                PasswordField("Confirm New Password", text: $model.confirmation)
                     .focused($focusedField, equals: .confirmation)
                     .textContentType(.newPassword)
             } header: {
@@ -133,6 +139,16 @@ struct SecuritySettingsView: View {
             return "The new passwords do not match."
         }
         return nil
+    }
+
+    private func handleBiometricToggle(_ newValue: Bool) {
+        guard let onSetBiometricLock, !isUpdatingBiometric, newValue != confirmedBiometricEnabled else { return }
+        isUpdatingBiometric = true
+        Task {
+            let finalValue = await onSetBiometricLock(newValue)
+            isBiometricEnabled = finalValue
+            isUpdatingBiometric = false
+        }
     }
 }
 

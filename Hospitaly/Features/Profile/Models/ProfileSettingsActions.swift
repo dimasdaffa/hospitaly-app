@@ -13,6 +13,10 @@ struct ProfileSettingsActions {
     let changePassword: @MainActor (ChangePasswordRequest) async throws -> Void
     let loadNotificationSettings: @MainActor () async throws -> AppointmentNotificationSettings
     let saveNotificationSettings: @MainActor (AppointmentNotificationSettings) async throws -> AppointmentNotificationSettings
+    var availableBiometric: BiometricKind? = nil
+    var isBiometricLockEnabled: Bool = false
+    var biometricErrorMessage: String? = nil
+    var setBiometricLock: (@MainActor (Bool) async -> Bool)? = nil
 }
 
 extension ProfileSettingsActions {
@@ -23,7 +27,10 @@ extension ProfileSettingsActions {
             uploadPhoto: { _ in "/uploads/preview.jpg" },
             changePassword: { _ in },
             loadNotificationSettings: { preferences },
-            saveNotificationSettings: { preferences = $0; return $0 }
+            saveNotificationSettings: { preferences = $0; return $0 },
+            availableBiometric: .faceID,
+            isBiometricLockEnabled: false,
+            setBiometricLock: { $0 }
         )
     }
 }
