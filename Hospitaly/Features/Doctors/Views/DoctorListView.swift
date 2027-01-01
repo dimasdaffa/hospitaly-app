@@ -122,8 +122,8 @@ struct DoctorListView: View {
             }
             .scrollIndicators(.hidden)
             .scrollDismissesKeyboard(.interactively)
-            .pullToRefresh(isEnabled: viewModel.phase != .loading) {
-                await viewModel.load(using: loadDirectory)
+            .pullToRefresh(isEnabled: !viewModel.isLoading) {
+                await viewModel.load(force: true, using: loadDirectory)
             }
             .hospitalyKeyboardBackground($isSearchFocused)
             .onChange(of: viewModel.page) {
@@ -196,7 +196,7 @@ struct DoctorListView: View {
                         doctor: doctor,
                         isFavorite: viewModel.favoriteDoctorIDs.contains(doctor.id),
                         isSavingFavorite: viewModel.savingFavoriteIDs.contains(doctor.id),
-                        isFavoriteDisabled: viewModel.phase == .loading,
+                        isFavoriteDisabled: viewModel.isLoading,
                         onFavorite: {
                             Task { await viewModel.toggleFavorite(doctor.id, using: setFavorite) }
                         }
@@ -227,7 +227,7 @@ struct DoctorListView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.large)
-        .disabled(viewModel.phase == .loading)
+        .disabled(viewModel.isLoading)
     }
 
     private func bookingForm(doctor: Doctor, slot: AppointmentSlot) -> BookingFormView {

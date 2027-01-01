@@ -17,34 +17,55 @@ final class NotificationsViewModel {
         case failed(String)
     }
 
+    private static let freshWindow: TimeInterval = 30
+
     private(set) var notifications: [PatientNotification] = []
     private(set) var phase: Phase = .idle
+    private(set) var isLoading = false
     private(set) var markingReadID: UUID?
     private(set) var readError: String?
+    @ObservationIgnored private var lastLoadedAt: Date?
 
     var hasUnread: Bool {
         notifications.contains(where: \.isUnread)
     }
 
-    func load(using request: @MainActor () async throws -> [PatientNotification]) async {
-        guard phase != .loading, markingReadID == nil, !Task.isCancelled else { return }
+    func load(
+        force: Bool = false, using request: @MainActor () async throws -> [PatientNotification]
+    ) async {
+        guard !isLoading, markingReadID == nil, !Task.isCancelled else { return }
+        if !force, phase == .loaded, let lastLoadedAt,
+           Date.now.timeIntervalSince(lastLoadedAt) < Self.freshWindow {
+            return
+        }
         let previous = phase
-        phase = .loading
+        let hasLoadedBefore = previous == .loaded
+        if !hasLoadedBefore { phase = .loading }
+        isLoading = true
         readError = nil
+        defer { isLoading = false }
+
         do {
             let result = try await request()
             try Task.checkCancellation()
             notifications = result
+            lastLoadedAt = .now
             phase = .loaded
         } catch is CancellationError {
             phase = previous
         } catch {
-            phase = Task.isCancelled ? previous : .failed(error.patientMessage("Try loading your appointment notifications again."))
+            if Task.isCancelled {
+                phase = previous
+            } else if hasLoadedBefore && !force {
+                phase = .loaded
+            } else {
+                phase = .failed(error.patientMessage("Try loading your appointment notifications again."))
+            }
         }
     }
 
     func markRead(_ id: UUID, using request: @MainActor (UUID) async throws -> Void) async {
-        guard phase != .loading, markingReadID == nil, !Task.isCancelled,
+        guard !isLoading, markingReadID == nil, !Task.isCancelled,
               let index = notifications.firstIndex(where: { $0.id == id && $0.isUnread }) else { return }
         markingReadID = id
         readError = nil

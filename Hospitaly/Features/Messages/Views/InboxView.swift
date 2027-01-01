@@ -139,13 +139,13 @@ struct InboxView: View {
     }
 
     private var canPullToRefresh: Bool {
-        let phase = model.searchTerm.isEmpty ? model.phase : model.searchPhase
-        return isActive && phase != .loading
+        let busy = model.searchTerm.isEmpty ? model.isLoading : model.searchPhase == .loading
+        return isActive && !busy
     }
 
     private func refresh() async {
         if model.searchTerm.isEmpty {
-            await model.load(using: actions.loadInbox)
+            await model.load(force: true, using: actions.loadInbox)
         } else {
             await model.search(using: actions.loadInbox)
         }

@@ -114,7 +114,8 @@ struct MainTabView: View {
                 )
                 .navigationDestination(for: MessagePeer.self) { peer in
                     ConversationView(
-                        peer: peer, patientID: profile.id, actions: messageActions, onInboxChanged: refreshInbox
+                        peer: peer, patientID: profile.id, actions: messageActions,
+                        onInboxChanged: { await refreshInbox(force: true) }
                     )
                 }
             }
@@ -239,9 +240,9 @@ struct MainTabView: View {
         selection = .chat
     }
 
-    private func refreshInbox() async {
+    private func refreshInbox(force: Bool = false) async {
         if let messageActions {
-            await inbox.load(using: messageActions.loadInbox)
+            await inbox.load(force: force, using: messageActions.loadInbox)
         }
     }
 }

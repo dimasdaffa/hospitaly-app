@@ -27,6 +27,7 @@ final class SessionStore {
     private(set) var biometricOptInError: String?
 
     @ObservationIgnored private var activeToken: String?
+    @ObservationIgnored private var profileRefreshTask: Task<Void, Never>?
     @ObservationIgnored private var isRestoring = false
     @ObservationIgnored private var isSigningIn = false
     @ObservationIgnored private var isRegistering = false
@@ -93,8 +94,15 @@ final class SessionStore {
                 return
             }
 
+            // ponytail: cached UserProfile lives in Keychain (WhenUnlockedThisDeviceOnly) and is cleared on signOut() for instant dashboard restore.
+            if let cachedProfile = tokenStore.readProfile(), cachedProfile.role == "patient" {
+                enterSignedInOptimistically(token: token, cachedProfile: cachedProfile)
+                return
+            }
+
             let profile = try await patientProfile(token: token)
             try Task.checkCancellation()
+            try? tokenStore.saveProfile(profile)
             activeToken = token
             phase = .signedIn(profile)
         } catch APIError.httpStatus(401) {
@@ -130,6 +138,7 @@ final class SessionStore {
         let profile = try await patientProfile(token: token)
         try Task.checkCancellation()
         try tokenStore.save(token)
+        try? tokenStore.saveProfile(profile)
         activeToken = token
         biometricSettingsError = nil
         phase = .signedIn(profile)
@@ -143,6 +152,8 @@ final class SessionStore {
     }
 
     func signOut() throws {
+        profileRefreshTask?.cancel()
+        profileRefreshTask = nil
         try tokenStore.remove()
         activeToken = nil
         setBiometricLockPreference(false)
@@ -240,6 +251,7 @@ final class SessionStore {
             try Task.checkCancellation()
             guard case .signedIn(let active) = phase, active.id == current.id,
                   activeToken == token else { throw CancellationError() }
+            try? tokenStore.saveProfile(updated)
             phase = .signedIn(updated)
         }
     }
@@ -318,9 +330,15 @@ final class SessionStore {
                 return
             }
 
+            if let cachedProfile = tokenStore.readProfile(), cachedProfile.role == "patient" {
+                enterSignedInOptimistically(token: token, cachedProfile: cachedProfile)
+                return
+            }
+
             let profile = try await patientProfile(token: token)
             try Task.checkCancellation()
             guard case .locked = phase else { return }
+            try? tokenStore.saveProfile(profile)
             activeToken = token
             phase = .signedIn(profile)
         } catch APIError.httpStatus(401) {
@@ -343,6 +361,38 @@ final class SessionStore {
 
     private func biometricPromptKey(for userID: UUID) -> String {
         "hospitaly.biometricOptInPrompted.\(tokenStore.account).\(userID.uuidString)"
+    }
+
+    private func enterSignedInOptimistically(token: String, cachedProfile: UserProfile) {
+        activeToken = token
+        phase = .signedIn(cachedProfile)
+        profileRefreshTask?.cancel()
+        profileRefreshTask = Task { [weak self] in
+            await self?.revalidateSession(token: token, expectedUserID: cachedProfile.id)
+        }
+    }
+
+    private func revalidateSession(token: String, expectedUserID: UUID) async {
+        do {
+            let fresh = try await patientProfile(token: token)
+            guard !Task.isCancelled, activeToken == token else { return }
+            guard fresh.id == expectedUserID else {
+                discardSavedSession()
+                return
+            }
+            try? tokenStore.saveProfile(fresh)
+            phase = .signedIn(fresh)
+        } catch APIError.httpStatus(401) {
+            if !Task.isCancelled, activeToken == token {
+                discardSavedSession()
+            }
+        } catch SessionError.patientAccountRequired {
+            if !Task.isCancelled, activeToken == token {
+                discardSavedSession()
+            }
+        } catch {
+            return
+        }
     }
 
     private func patientProfile(token: String) async throws -> UserProfile {

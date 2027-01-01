@@ -16,13 +16,22 @@ final class HomeViewModel {
         case failed(String)
     }
 
+    private static let freshWindow: TimeInterval = 30
+
     private(set) var phase: Phase = .loading
     private(set) var isLoading = false
     private(set) var refreshError: String?
     @ObservationIgnored private var currentRequest: UUID?
+    @ObservationIgnored private var lastLoadedAt: Date?
 
-    func loadNextAppointment(using request: @MainActor () async throws -> [Appointment]) async {
+    func loadNextAppointment(
+        force: Bool = false, using request: @MainActor () async throws -> [Appointment]
+    ) async {
         guard !Task.isCancelled else { return }
+        if !force, case .loaded = phase, let lastLoadedAt,
+           Date.now.timeIntervalSince(lastLoadedAt) < Self.freshWindow {
+            return
+        }
         let previous = phase
         let requestID = UUID()
         currentRequest = requestID
@@ -44,6 +53,7 @@ final class HomeViewModel {
                 .filter { $0.isUpcoming && $0.slot.start > now }
                 .min { $0.slot.start < $1.slot.start }
             phase = .loaded(next)
+            lastLoadedAt = now
             refreshError = nil
         } catch is CancellationError {
             if currentRequest == requestID { phase = previous }
@@ -52,7 +62,9 @@ final class HomeViewModel {
             if Task.isCancelled {
                 phase = previous
             } else if case .loaded = previous {
-                refreshError = error.patientMessage("Try refreshing your next appointment.")
+                if force {
+                    refreshError = error.patientMessage("Try refreshing your next appointment.")
+                }
             } else {
                 phase = .failed(error.patientMessage("Try loading your next appointment again."))
             }

@@ -7,7 +7,7 @@
 
 import Foundation
 
-struct UserProfile: Decodable, Equatable, Identifiable {
+struct UserProfile: Codable, Equatable, Identifiable {
     let id: UUID
     let name: String
     let email: String
