@@ -74,22 +74,22 @@ jobs:
         run: |
           set -euo pipefail
           KEY_PATH="${RUNNER_TEMP}/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8"
-          EXTRA_ARGS=()
-          if [ -n "${MARKETING_VERSION_INPUT:-}" ]; then
-            EXTRA_ARGS+=("MARKETING_VERSION=${MARKETING_VERSION_INPUT}")
-          fi
-          xcodebuild archive \
-            -project Hospitaly.xcodeproj \
-            -scheme Hospitaly \
-            -configuration Release \
-            -destination "generic/platform=iOS" \
-            -archivePath "${RUNNER_TEMP}/Hospitaly.xcarchive" \
-            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
-            "${EXTRA_ARGS[@]}" \
-            -allowProvisioningUpdates \
-            -authenticationKeyPath "${KEY_PATH}" \
-            -authenticationKeyID "${APP_STORE_CONNECT_KEY_ID}" \
+          ARCHIVE_ARGS=(
+            -project Hospitaly.xcodeproj
+            -scheme Hospitaly
+            -configuration Release
+            -destination "generic/platform=iOS"
+            -archivePath "${RUNNER_TEMP}/Hospitaly.xcarchive"
+            "CURRENT_PROJECT_VERSION=${GITHUB_RUN_NUMBER}"
+            -allowProvisioningUpdates
+            -authenticationKeyPath "${KEY_PATH}"
+            -authenticationKeyID "${APP_STORE_CONNECT_KEY_ID}"
             -authenticationKeyIssuerID "${APP_STORE_CONNECT_ISSUER_ID}"
+          )
+          if [ -n "${MARKETING_VERSION_INPUT:-}" ]; then
+            ARCHIVE_ARGS+=("MARKETING_VERSION=${MARKETING_VERSION_INPUT}")
+          fi
+          xcodebuild archive "${ARCHIVE_ARGS[@]}"
 
       - name: Export & Upload to TestFlight
         env:
