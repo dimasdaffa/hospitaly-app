@@ -1,6 +1,6 @@
 # Hospitaly — Technical Requirements
 
-**RS Permata Sehat · 27 November 2026 · iOS working tree**
+**RS Permata Sehat · 2 January 2027 · iOS working tree**
 
 ## 1. Product scope and sources
 
@@ -11,7 +11,7 @@ Hospitaly is a SwiftUI patient app for the RS Permata Sehat learning project. Th
 | What does the iOS project currently implement? | [Hospitaly source](../Hospitaly/) and the feature owners in [Architecture](#3-architecture-and-current-source-layout). |
 | What should the screens look like? | [RS Permata Sehat mockups](<../../RS Permata Sehat/>). Names, prices, dates, and results in the images are design examples. |
 | What guides the redesign? | [Hospitaly design direction](DESIGN.md) defines the crimson glass theme and dashboard rollout. |
-| What does the backend accept and return? | [Patient API contract](../../be-rumahsakit-swift/API_SPEC.md#kontrak-aplikasi-pasien-ios), [Vapor routes](../../be-rumahsakit-swift/Sources/rumahsakit/routes.swift), and the relevant handlers and DTOs. |
+| What does the backend accept and return? | [Patient API contract](../../be-rumahsakit-swift/API_SPEC.md#ios-patient-app-contract), [Vapor routes](../../be-rumahsakit-swift/Sources/rumahsakit/routes.swift), and the relevant handlers and DTOs. |
 | How is HTTP behavior verified? | [Backend Hurl suite](../../be-rumahsakit-swift/Tests/hurl/README.md). |
 | What conventions apply to future work? | [Hospitaly agent guide](AGENTS.md). |
 
@@ -24,8 +24,9 @@ The mockup folder, iOS repo, and Vapor repo are siblings in the current workspac
 | Xcode | The `Hospitaly` app target uses bundle ID `com.dimasdaffa.Hospitaly` and an iOS 27.2 deployment target. The project sets `SWIFT_VERSION = 5.0`, `MainActor` default isolation, and approachable concurrency. The configured language mode and installed compiler are separate settings. [Project file](../Hospitaly.xcodeproj/project.xcproj) |
 | Presentation | SwiftUI, Observation through `@Observable`, typed navigation, a native tab bar, and local `#Preview` fixtures. |
 | Loading animation | Lottie via Swift Package Manager. The Hospitaly target bundles `Resources/Animations/loading.json`. |
-| Networking | [APIClient.swift](../Hospitaly/Core/Networking/APIClient.swift) sends HTTP requests using `URLSession`, adds Bearer authorization when requested, and decodes JSON responses. Session tokens are stored in Keychain per API base URL. |
-| Debug backend | The iOS Debug build connects to Vapor on the VPS at `http://70.153.141.112:8081`. Docker Compose still provides a local API at `http://localhost:8081`. [Debug Info.plist](../Config/Hospitaly-Debug-Info.plist) · [Compose configuration](../../be-rumahsakit-swift/docker-compose.yml) |
+| Networking | [APIClient.swift](../Hospitaly/Core/Networking/APIClient.swift) sends HTTP requests using `URLSession` (`.ephemeral`, `60s` resource timeout, optional per-request timeout for AI triage), adds Bearer authorization when requested, and decodes JSON responses. Session JWT, cached `UserProfile`, and optional `appleUserID` are stored in Keychain per API base URL. |
+| Auth & biometrics | `LocalAuthentication` powers optional Face ID / Touch ID cold-launch unlock (`BiometricAuthenticator`, default OFF, device passcode fallback). `AuthenticationServices` powers native Sign in with Apple (`AppleSignInCoordinator`). |
+| Debug backend | The iOS Debug build connects to the demo Azure Vapor gateway configured in [Debug Info.plist](../Config/Hospitaly-Debug-Info.plist) (raw demo host omitted here). Docker Compose still provides a local API at `http://localhost:8081`. [Compose configuration](../../be-rumahsakit-swift/docker-compose.yml) |
 | Local design system | `Theme.swift` holds semantic colors, dashboard spacing, and shared glass surfaces. `ClinicDate.swift` formats clinic dates and times in `Asia/Jakarta`. Bundled sample portraits live in the app asset catalog. |
 
 The shared **Hospitaly** scheme uses the VPS URL from the Debug Info.plist. The personal **Hospitaly (Local iPhone)** scheme sets `HOSPITALY_API_BASE_URL` to the Mac's `.local` hostname and Compose port for launches from Xcode. For Docker Compose on Simulator, set the override to `http://localhost:8081`. The Debug Info.plist allows HTTP to the VPS IP. A Release build requires an explicit HTTPS base URL, which can be set with the `HospitalyAPIBaseURL` key in its Info.plist. [Apple App Transport Security](https://developer.apple.com/documentation/bundleresources/information-property-list/nsapptransportsecurity/nsexceptiondomains)
@@ -56,22 +57,56 @@ Hospitaly/                                  # iOS repository root
 │   │   │   ├── APIClient.swift              # HTTP requests, authorization, and JSON
 │   │   │   └── APIError.swift               # Configuration, transport, and HTTP errors
 │   │   └── Security/
-│   │       ├── TokenStore.swift             # Read, save, and remove the Keychain token
+│   │       ├── AppleSignInCoordinator.swift # Native Sign in with Apple flow and nonce generation
+│   │       ├── BiometricAuthError.swift     # Biometric evaluation errors
+│   │       ├── BiometricAuthenticator.swift # LocalAuthentication Face ID / Touch ID wrapper
+│   │       ├── BiometricKind.swift          # Supported biometric type metadata
+│   │       ├── TokenStore.swift             # Read, save, and remove Keychain JWT, profile, and Apple ID
 │   │       └── TokenStoreError.swift        # Keychain and stored-token errors
 │   ├── Features/
+│   │   ├── Assistant/
+│   │   │   ├── Models/
+│   │   │   │   ├── AssistantBookingDraft.swift      # Cash booking confirmation draft payload
+│   │   │   │   ├── AssistantCancellationDraft.swift # Cancellation confirmation draft payload
+│   │   │   │   ├── AssistantChatTurn.swift          # Stateless multi-turn history item
+│   │   │   │   ├── AssistantDraftStatus.swift       # Pending, submitting, confirmed, and failed states
+│   │   │   │   ├── AssistantMessage.swift           # Chat message with optional doctor cards and drafts
+│   │   │   │   ├── AssistantRecommendedDoctor.swift # Hydrated Vapor doctor recommendation
+│   │   │   │   ├── AssistantRoute.swift             # Typed NavigationStack route for Care Assistant
+│   │   │   │   ├── AssistantTriageLevel.swift       # Info, routine, urgent, and emergency levels
+│   │   │   │   ├── AssistantTriageRequest.swift     # Request payload with message and history
+│   │   │   │   └── AssistantTriageResponse.swift    # Decoded AI response and draft mapping
+│   │   │   ├── Services/
+│   │   │   │   ├── AssistantActions.swift           # Send, doctor mapping, and booking/cancel callbacks
+│   │   │   │   ├── AssistantMockResponder.swift     # Synthetic responder for previews and offline layout
+│   │   │   │   └── AssistantService.swift           # POST /api/ai/triage with 60s timeout
+│   │   │   ├── ViewModels/
+│   │   │   │   └── AssistantViewModel.swift         # In-session thread state, history, and draft confirms
+│   │   │   └── Views/
+│   │   │       ├── AssistantBookingDraftCardView.swift      # 1-tap Confirm & Book (Cash) card
+│   │   │       ├── AssistantCancellationDraftCardView.swift # 1-tap Confirm Cancellation card
+│   │   │       ├── AssistantChatView.swift                  # Chat thread, starter prompts, and composer
+│   │   │       ├── AssistantDoctorCardView.swift            # Recommended specialist card
+│   │   │       ├── AssistantEmergencyBannerView.swift       # ER / 119 safety banner
+│   │   │       ├── AssistantInboxRowView.swift              # Pinned Care Assistant row in Messages inbox
+│   │   │       └── AssistantPromptStripView.swift           # Compact Care Assistant entry strip on Home
 │   │   ├── Auth/
 │   │   │   ├── Models/
+│   │   │   │   ├── AppleSignInRequest.swift # Identity token, nonce, and optional name payload
 │   │   │   │   ├── LoginRequest.swift       # Email and password payload
 │   │   │   │   ├── LoginResponse.swift      # JWT field from the login response
 │   │   │   │   ├── AccountInput.swift       # Client validation for email and new passwords
 │   │   │   │   ├── RegisterRequest.swift    # Patient-only account creation payload
 │   │   │   │   └── ChangePasswordRequest.swift # Current and new password payload
-│   │   │   ├── Services/AuthService.swift   # Login, registration, password, and reachability calls
+│   │   │   ├── Services/AuthService.swift   # Login, Apple Sign In, registration, password, and reachability
 │   │   │   ├── ViewModels/
 │   │   │   │   ├── LoginViewModel.swift     # Login form and registration handoff
 │   │   │   │   └── RegisterViewModel.swift  # Account creation validation and request feedback
 │   │   │   └── Views/
+│   │   │       ├── AppleSignInSection.swift # Native Sign in with Apple button and error feedback
 │   │   │       ├── AuthLayout.swift         # Shared crimson header and glass form
+│   │   │       ├── BiometricLockView.swift  # Cold-launch Face ID / Touch ID unlock screen
+│   │   │       ├── BiometricOptInSheet.swift # Post-login biometric lock opt-in prompt
 │   │   │       ├── LoginView.swift          # Patient sign-in form
 │   │   │       └── RegisterView.swift       # Patient registration form
 │   │   ├── Profile/
@@ -235,6 +270,7 @@ Hospitaly/                                  # iOS repository root
 │   └── Shared/
 │       ├── Logic/
 │       │   ├── ClinicDate.swift               # Clinic time zone and date formatting
+│       │   ├── PatientErrorMessage.swift      # Map transport and API errors to patient copy
 │       │   └── PrivateDocumentDownload.swift  # Authenticated download descriptor and safe filename
 │       └── UI/
 │           ├── Theme.swift                    # Color palette, layout tokens, and glass surfaces
@@ -242,9 +278,11 @@ Hospitaly/                                  # iOS repository root
 │           │   ├── CrimsonHeaderBackdrop.swift # Crimson gradient and curved highlights
 │           │   ├── KeyboardDismissBackground.swift # Releases input focus on background taps
 │           │   ├── LoadingStateView.swift       # Bundled Lottie loader in page and compact sizes
+│           │   ├── PasswordField.swift          # Secure input with show/hide eye toggle
 │           │   ├── PullToRefreshModifier.swift # Refresh on scroll release with feature-owned feedback
 │           │   ├── PrimaryActionButton.swift    # Shared primary action button
-│           │   └── RefreshFailureView.swift     # Recoverable error above previously loaded content
+│           │   ├── RefreshFailureView.swift     # Recoverable error above previously loaded content
+│           │   └── ScrollToBottomButton.swift   # Floating glass button to jump to latest chat messages
 │           └── FileExport/
 │               ├── PrivateExportDocument.swift    # SwiftUI document writer for downloaded bytes
 │               └── PrivateFileExportModifier.swift # Download status, Files exporter, and errors
@@ -256,13 +294,13 @@ Hospitaly/                                  # iOS repository root
 
 | Behavior | Entry point | Current owner |
 | --- | --- | --- |
-| Sign in and restore the session | [RootView.swift](../Hospitaly/App/RootView.swift) | [SessionStore.swift](../Hospitaly/App/SessionStore.swift) owns sign-in, the loaded profile, and Keychain restoration. [LoginViewModel.swift](../Hospitaly/Features/Auth/ViewModels/LoginViewModel.swift) owns the form state and request feedback. |
+| Sign in and restore the session | [RootView.swift](../Hospitaly/App/RootView.swift) | [SessionStore.swift](../Hospitaly/App/SessionStore.swift) owns email/password sign-in, Sign in with Apple (`AppleSignInCoordinator`), optional Face ID / Touch ID cold-launch lock (default OFF via `BiometricOptInSheet` and `SecuritySettingsView`), and optimistic Keychain restoration from cached `UserProfile` with background `/api/users/me` and Apple revocation checks. [LoginViewModel.swift](../Hospitaly/Features/Auth/ViewModels/LoginViewModel.swift) owns the form state and `PasswordField` visibility toggle. |
 | Edit the patient profile and account settings | [ProfileView.swift](../Hospitaly/Features/Profile/Views/ProfileView.swift) | [ProfileViewModel.swift](../Hospitaly/Features/Profile/ViewModels/ProfileViewModel.swift) builds biodata and photo changes. [SessionStore.swift](../Hospitaly/App/SessionStore.swift) applies the confirmed profile across tabs, changes passwords, and clears the token at logout. Settings also link to documents, appointment notification preferences, and Help Center. |
 | Create a patient account | Sign Up in [LoginView.swift](../Hospitaly/Features/Auth/Views/LoginView.swift) switches the visible auth form through local state. | [RegisterViewModel.swift](../Hospitaly/Features/Auth/ViewModels/RegisterViewModel.swift) validates the form. After Vapor confirms creation, the email and submitted password populate Sign In in memory. The patient submits Sign In separately. |
 | Switch main sections | System tab bar in [MainTabView.swift](../Hospitaly/App/Navigation/MainTabView.swift) | `TabView` preserves each tab's navigation path. Each tab container shows the bar while its navigation path is empty. Home and Chat also hide the bar when presenting their root sheets. Chat shows the inbox unread count. |
 | Navigate Doctors | Doctors tab, Find a Doctor, or doctor search on [HomeView.swift](../Hospitaly/Features/Home/Views/HomeView.swift) | In [DoctorListView.swift](../Hospitaly/Features/Doctors/Views/DoctorListView.swift), tapping any doctor card opens Doctor Details, where patients can choose an available slot. My Appointments opens from the system toolbar. The shared path also handles booking and confirmation. |
 | Load, search, filter, and favorite doctors | [DoctorListView.swift](../Hospitaly/Features/Doctors/Views/DoctorListView.swift) | [DoctorService.swift](../Hospitaly/Features/Doctors/Services/DoctorService.swift) reads and writes favorites in Vapor. [DoctorListViewModel.swift](../Hospitaly/Features/Doctors/ViewModels/DoctorListViewModel.swift) owns loading, filters, and the confirmed favorite state. |
-| Load a doctor and pick a slot | [DoctorDetailView.swift](../Hospitaly/Features/Doctors/Views/DoctorDetailView.swift) | [DoctorService.swift](../Hospitaly/Features/Doctors/Services/DoctorService.swift) loads the profile, slots, and weekly hours. [DoctorDetailViewModel.swift](../Hospitaly/Features/Doctors/ViewModels/DoctorDetailViewModel.swift) filters the loaded slots by clinic date, blocks unavailable slots, and clears the selection when the day changes. [DoctorAvatarView.swift](../Hospitaly/Features/Doctors/Views/Components/DoctorAvatarView.swift) styles unavailable doctors in grayscale. |
+| Load a doctor and pick a slot | [DoctorDetailView.swift](../Hospitaly/Features/Doctors/Views/DoctorDetailView.swift) | [DoctorService.swift](../Hospitaly/Features/Doctors/Services/DoctorService.swift) loads the profile, slots, and weekly hours. [DoctorDetailViewModel.swift](../Hospitaly/Features/Doctors/ViewModels/DoctorDetailViewModel.swift) filters the loaded slots by clinic date, blocks unavailable slots, and clears the selection when the day changes. [DoctorAvatarView.swift](../Hospitaly/Features/Doctors/Views/Components/DoctorAvatarView.swift) styles unavailable doctors in grayscale. A direct Message Doctor button opens the thread using `Doctor.userId`. |
 | Submit a booking request | [BookingFormView.swift](../Hospitaly/Features/Appointments/Views/BookingFormView.swift) | [BookingViewModel.swift](../Hospitaly/Features/Appointments/ViewModels/BookingViewModel.swift) validates input and reuses the submission on retry. [AppointmentService.swift](../Hospitaly/Features/Appointments/Services/AppointmentService.swift) sends it to Vapor. [BookingConfirmationView.swift](../Hospitaly/Features/Appointments/Views/BookingConfirmationView.swift) displays the returned appointment. |
 | View appointments again | Appointments on Home, the Doctors calendar, or booking confirmation | [AppointmentsViewModel.swift](../Hospitaly/Features/Appointments/ViewModels/AppointmentsViewModel.swift) loads patient appointments. [MyAppointmentsView.swift](../Hospitaly/Features/Appointments/Views/MyAppointmentsView.swift) groups them by status and time. |
 | Change an appointment | [Appointment Details](../Hospitaly/Features/Appointments/Views/AppointmentDetailView.swift) after tapping a card in My Appointments | [RescheduleView.swift](../Hospitaly/Features/Appointments/Views/RescheduleView.swift) loads replacement times. [CancelAppointmentView.swift](../Hospitaly/Features/Appointments/Views/CancelAppointmentView.swift) collects the reason and shows the submission result. [AppointmentsViewModel.swift](../Hospitaly/Features/Appointments/ViewModels/AppointmentsViewModel.swift) applies the returned appointment by ID. |
@@ -271,7 +309,8 @@ Hospitaly/                                  # iOS repository root
 | View today's care plan and record a dose | [CarePlanView.swift](../Hospitaly/Features/Home/Views/CarePlanView.swift) on Home | [CarePlanViewModel.swift](../Hospitaly/Features/Home/ViewModels/CarePlanViewModel.swift) loads the clinic's current day and applies the response for the same scheduled dose. [CarePlanService.swift](../Hospitaly/Features/Home/Services/CarePlanService.swift) calls Vapor. |
 | Review and log vitals | Health Tracker on [HomeView.swift](../Hospitaly/Features/Home/Views/HomeView.swift) | [HealthTrackerViewModel.swift](../Hospitaly/Features/HealthTracker/ViewModels/HealthTrackerViewModel.swift) filters and loads readings. [LogVitalViewModel.swift](../Hospitaly/Features/HealthTracker/ViewModels/LogVitalViewModel.swift) validates input and submits the selected metric through [HealthService.swift](../Hospitaly/Features/HealthTracker/Services/HealthService.swift). |
 | Review medical records and lab reports | Records on [HomeView.swift](../Hospitaly/Features/Home/Views/HomeView.swift) | [MedicalRecordsViewModel.swift](../Hospitaly/Features/MedicalRecords/ViewModels/MedicalRecordsViewModel.swift) searches and groups the timeline. [MedicalRecordsService.swift](../Hospitaly/Features/MedicalRecords/Services/MedicalRecordsService.swift) fetches the patient’s records and handles authenticated clinical downloads. |
-| Message a doctor | Chat tab or Chat Doctor in [DiagnosisDetailView.swift](../Hospitaly/Features/MedicalRecords/Views/DiagnosisDetailView.swift) | [InboxViewModel.swift](../Hospitaly/Features/Messages/ViewModels/InboxViewModel.swift) owns the inbox and unread badge. [ConversationViewModel.swift](../Hospitaly/Features/Messages/ViewModels/ConversationViewModel.swift) loads pages, sends a draft, and marks received messages as read through [MessageService.swift](../Hospitaly/Features/Messages/Services/MessageService.swift). |
+| Message a doctor | Chat tab, Doctor Details, or Chat Doctor in [DiagnosisDetailView.swift](../Hospitaly/Features/MedicalRecords/Views/DiagnosisDetailView.swift) | [InboxViewModel.swift](../Hospitaly/Features/Messages/ViewModels/InboxViewModel.swift) owns the inbox, pull-to-refresh feedback, and unread badge. [ConversationViewModel.swift](../Hospitaly/Features/Messages/ViewModels/ConversationViewModel.swift) loads pages, sends a draft, and marks received messages as read through [MessageService.swift](../Hospitaly/Features/Messages/Services/MessageService.swift). [ConversationView.swift](../Hospitaly/Features/Messages/Views/ConversationView.swift) shows a floating [ScrollToBottomButton.swift](../Hospitaly/Shared/UI/Components/ScrollToBottomButton.swift) when scrolled up. |
+| Care Assistant (AI triage, FAQ, Cash booking & cancellation) | [AssistantPromptStripView.swift](../Hospitaly/Features/Assistant/Views/AssistantPromptStripView.swift) on Home or [AssistantInboxRowView.swift](../Hospitaly/Features/Assistant/Views/AssistantInboxRowView.swift) pinned at the top of Chat inbox | [MainTabView.swift](../Hospitaly/App/Navigation/MainTabView.swift) owns the in-session [AssistantViewModel.swift](../Hospitaly/Features/Assistant/ViewModels/AssistantViewModel.swift) instance (with a `"New Chat"` toolbar reset). It sends the last 8 turns of stateless `history` to [AssistantService.swift](../Hospitaly/Features/Assistant/Services/AssistantService.swift) (`POST /api/ai/triage`), renders doctor/emergency/citation cards plus 1-tap `Confirm & Book (Cash)` and `Confirm Cancellation` draft cards wired to [AppointmentService.swift](../Hospitaly/Features/Appointments/Services/AppointmentService.swift), and includes [ScrollToBottomButton.swift](../Hospitaly/Shared/UI/Components/ScrollToBottomButton.swift). |
 | Manage uploaded patient files | Documents & BPJS in [ProfileView.swift](../Hospitaly/Features/Profile/Views/ProfileView.swift) | [DocumentsViewModel.swift](../Hospitaly/Features/Documents/ViewModels/DocumentsViewModel.swift) loads current documents or history and applies confirmed mutations. [UploadDocumentViewModel.swift](../Hospitaly/Features/Documents/ViewModels/UploadDocumentViewModel.swift) validates drafts and checks unconfirmed saves. |
 
 ## 4. Planned source additions
@@ -296,7 +335,7 @@ Hospitaly/
 
 | Flow | Design references | iOS status |
 | --- | --- | --- |
-| Doctor directory and details | [Search](<../../RS Permata Sehat/Doctor Search List.png>) · [Available](<../../RS Permata Sehat/Doctor Details.png>) · [Full](<../../RS Permata Sehat/Doctor Details Not Avail.png>) | Directory, saved favorites, profile details, weekly practice hours, and slot selection are integrated in source. The detail screen shows retry on failure, an empty state for dates without slots, and weekly hours when no slots can be booked. Missing photos and missing weekly schedules have placeholders. |
+| Doctor directory and details | [Search](<../../RS Permata Sehat/Doctor Search List.png>) · [Available](<../../RS Permata Sehat/Doctor Details.png>) · [Full](<../../RS Permata Sehat/Doctor Details Not Avail.png>) | Directory, saved favorites, pull-to-refresh indicator, profile details, weekly practice hours, slot selection, and direct Message Doctor action (`Doctor.userId`) are integrated in source. The detail screen shows retry on failure, an empty state for dates without slots, and weekly hours when no slots can be booked. Missing photos and missing weekly schedules have placeholders. |
 | Booking and history | [Visit form](<../../RS Permata Sehat/Appointment Details.png>) · [Confirmation](<../../RS Permata Sehat/Make Appointment.png>) · [My Appointments](<../../RS Permata Sehat/Manage Appointment.png>) | Booking and appointment history are wired to Vapor. Confirmation uses server identity, status, and reference. My Appointments groups server results into Upcoming and History, with empty and failed states. A slot conflict offers a return to refreshed availability. |
 | Reschedule and cancellation | [Dashboard action](<../../RS Permata Sehat/Patient Dashboard.png>) · [Cancellation form](<../../RS Permata Sehat/Cancel Appointment.png>) · [Cancellation alert](<../../RS Permata Sehat/Cancellation Alert.png>) | Details for eligible Pending and Approved appointments offer both actions. Home opens details for the next visit. The replacement picker handles empty schedules and conflicts. Cancellation shows the requested state until hospital review. |
 | Appointment notifications | Bell in [Patient Dashboard](<../../RS Permata Sehat/Patient Dashboard.png>) | The Home bell shows an unread dot. The inbox supports refresh, retry, empty state, and marking an item as read. |
@@ -305,17 +344,19 @@ Hospitaly/
 | Medical records and lab | [Records](<../../RS Permata Sehat/Medical Record List.png>) · [Diagnosis](<../../RS Permata Sehat/Diagnosis Details.png>) · [Lab](<../../RS Permata Sehat/Lab Result.png>) | Integrated in source with search, filters, monthly groups, detail screens, and retry states. Diagnosis can open follow-up booking or a conversation with the visit’s doctor. Private attachments and published lab PDFs can be saved through the system exporter. |
 | Patient documents and BPJS | [Documents](<../../RS Permata Sehat/Document Screen.png>) · [Upload](<../../RS Permata Sehat/Upload Docs.png>) | Profile opens the insurance and recent files list. Users can upload and download files, edit their own document metadata, replace attachments, and confirm deletion. History shows active and deleted records. Clinical attachments are available for download. |
 | Health tracker and vital entry | [Blood pressure](<../../RS Permata Sehat/My Health.png>) · [Weight](<../../RS Permata Sehat/My Health-1.png>) · [Heart rate](<../../RS Permata Sehat/My Health-2.png>) · [BP entry](<../../RS Permata Sehat/Entry BP.png>) · [Weight entry](<../../RS Permata Sehat/Entry Weight.png>) · [Heart rate entry](<../../RS Permata Sehat/Entry Heart Rate.png>) | The Health Tracker shortcut on Home opens the tracker. The native segmented picker selects a metric, and the chart and logs cover the selected 7, 30, or 90 clinic days. The blood pressure curve follows systolic readings, and a selected point shows the full pair. View All opens the log history grouped by clinic day. The entry sheet uses scroll wheels with an optional keyboard and saves one metric at a time. An unconfirmed save opens the history to check the record. |
-| Messages | [Messages](<../../RS Permata Sehat/Message Doctor.png>) | The inbox, unread badges, server search, doctor picker, paged conversations, send, and mark-as-read are integrated in source. Incoming messages appear when the conversation opens or refreshes. |
-| Profile | [Profile Settings](<../../RS Permata Sehat/Profile Screen.png>) | Biodata and photo editing, password change, appointment notification preferences, and logout are integrated in source. Help Center reads its FAQ from bundled content. The server-confirmed profile updates the Home greeting. |
-| Authentication | Sign-in and registration use the app theme. | Patient registration, login, session restoration, and Debug reachability are integrated in source. Password recovery requires backend support. |
+| Messages | [Messages](<../../RS Permata Sehat/Message Doctor.png>) | The inbox (with pull-to-refresh indicator and pinned Care Assistant row), unread badges, server search, doctor picker, paged conversations, floating scroll-to-bottom button, send, and mark-as-read are integrated in source. Incoming messages appear when the conversation opens or refreshes. |
+| Care Assistant (V2) | Home prompt strip, pinned Inbox row, and chat draft cards | Integrated in source and wired to `POST /api/ai/triage` (multi-turn `history`, ER/119 emergency banner, grounded citations, specialist cards, `AssistantBookingDraftCardView` for Cash booking, `AssistantCancellationDraftCardView` for admin-reviewed cancellation, `"New Chat"` reset, and floating scroll-to-bottom button). Cash booking verified live on physical iPhone. |
+| Profile | [Profile Settings](<../../RS Permata Sehat/Profile Screen.png>) | Biodata and photo editing, password change (hidden when `supportsPasswordChange == false` for Apple-only accounts), optional biometric app lock toggle, appointment notification preferences, and logout are integrated in source. Help Center reads its FAQ from bundled content. The server-confirmed profile updates the Home greeting. |
+| Authentication | Sign-in and registration use the app theme. | Patient registration, email/password login with show/hide password toggle, native Sign in with Apple, optional Face ID / Touch ID cold-launch lock (default OFF with post-login opt-in sheet), optimistic session restoration, and Debug reachability are integrated in source. Password recovery requires backend support. |
 
 ## 6. API integration requirements
 
-Use the [patient API contract](../../be-rumahsakit-swift/API_SPEC.md#kontrak-aplikasi-pasien-ios) with the relevant route, handler, and DTO. The design files describe presentation. API authorization and persisted state come from Vapor.
+Use the [patient API contract](../../be-rumahsakit-swift/API_SPEC.md#ios-patient-app-contract) with the relevant route, handler, and DTO. The design files describe presentation. API authorization and persisted state come from Vapor.
 
 | Area | Client requirement |
 | --- | --- |
-| Session | Debug reachability uses `GET /health`. Sign-in calls `POST /api/auth/login`, then `GET /api/users/me` with Bearer authorization. Save the JWT in Keychain after confirming the account has the patient role. Vapor issues a JWT with a 24-hour expiry. During restoration or an authenticated Doctors or Appointments request, a `401` clears the rejected session. Temporary failures offer a retry. Logout clears the local token and works offline. [Auth handler](../../be-rumahsakit-swift/Sources/rumahsakit/Controllers/AuthController.swift) |
+| Session | Debug reachability uses `GET /health`. Sign-in calls `POST /api/auth/login` or `POST /api/auth/apple` (identity token + SHA-256 nonce), then `GET /api/users/me` (including `supportsPasswordChange`) with Bearer authorization. Save the JWT (24h expiry), cached `UserProfile`, and optional `appleUserID` in Keychain (`WhenUnlockedThisDeviceOnly`) after confirming the `patient` role. Cold launch restores optimistically after optional biometric unlock and revalidates `/api/users/me` and Apple revocation state in the background. A `401` or `.revoked` clears the session; temporary failures offer retry. Logout clears local state offline. [Auth handler](../../be-rumahsakit-swift/Sources/rumahsakit/Controllers/AuthController.swift) |
+| Care Assistant (`hospitaly-ai`) | Send `{message, conversation_id?, history?}` (last 8 turns, excluding `.welcome`, truncated to 1,000 chars per turn) to `POST /api/ai/triage` with Bearer JWT and a `60s` timeout. Render emergency banners, hydrated Vapor specialist cards, and grounded policy citations. Verified `booking_draft` confirms directly via `POST /api/appointments` reusing `draft.idempotencyKey` (`409` prompts picking another slot). Verified `cancellation_draft` confirms via `POST /api/appointments/:id/cancellation-requests` (`409` reports status change). Zero silent AI writes. |
 | Doctor directory pagination | Our Specialists uses `GET /api/doctors/directory` with 10 doctors per page and server-side filters for search, specialty, favorites, and availability. The response supplies the total filtered count and directory-wide specialties. Chat’s doctor picker uses the existing `GET /api/doctors` array. If an older backend has no directory route, Our Specialists filters and paginates that array on-device. |
 | Doctor payload | Demo doctor IDs and availability labels are UI values. Vapor provides UUIDs and an optional `nextAvailable` slot object. Handle optional profile fields and practice metadata. Use the doctor `id` for doctor details, schedules, and booking. Use the doctor `userId` as chat `receiverId`. [Doctor DTO](../../be-rumahsakit-swift/Sources/rumahsakit/DTOs/DoctorDTOs.swift#L25) |
 | Doctor favorites | Read `isFavorite` from `GET /api/doctors`. Save with `PUT /api/doctors/:id/favorite` and remove with `DELETE /api/doctors/:id/favorite`. Apply the new state after Vapor confirms the request. |
@@ -337,10 +378,10 @@ Use the [patient API contract](../../be-rumahsakit-swift/API_SPEC.md#kontrak-apl
 
 ## 7. Delivery sequence and verification
 
-1. **Establish an authenticated connection.** API configuration, the shared client, sign-in, Keychain persistence, and a basic patient profile are integrated in source. iOS runtime verification is pending.
-2. **Integrate Doctors and booking.** Directory, details, slot lookup, booking, and appointment history are wired in source. Verify on device that the server-created appointment appears in My Appointments with the same doctor, time, status, and reference shown in confirmation.
-3. **Complete appointment management.** Rescheduling, cancellation requests, and the in-app notification inbox are wired in source. Device verification is pending.
-4. **Expand patient features.** The dashboard, daily care plan, Health Tracker, medical records, lab results, Messages, patient document management, profile settings, and registration are wired in source. Password recovery is the next backend dependency.
+1. **Authenticate and secure sessions.** Email/password login, `PasswordField` eye toggle, optional Face ID / Touch ID cold-launch lock, native Sign in with Apple, and optimistic Keychain session restore are integrated and tested on physical iPhone.
+2. **Integrate Doctors, appointments, and management.** Directory pagination, favorites, pull-to-refresh feedback, Doctor Details with direct `Message Doctor`, booking with `Idempotency-Key`, rescheduling, cancellation requests, and notifications are wired in source.
+3. **Expand patient features.** The dashboard, daily care plan, Health Tracker, medical records, lab results, Messages (with floating `ScrollToBottomButton`), patient documents, profile settings, and registration are wired in source.
+4. **Integrate Care Assistant V2.** Home prompt strip, pinned Inbox row, live `POST /api/ai/triage` multi-turn triage/FAQ, 1-tap Cash booking (`REF-8BB7D153-...` verified live on physical iPhone), admin-reviewed cancellation drafts, and `ScrollToBottomButton` are integrated on `feat/ai-care-assistant-v2`. Password recovery and App Store account deletion / Apple `auth/revoke` remain pending backend work.
 
 When verification is requested, cover both doctor states, date changes, disabled slots, a blank visit reason, and a new appointment appearing in Upcoming. During API integration, also cover expired sessions, a conflicting slot, and document access boundaries. The Hurl suite verifies backend behavior. Record iOS build, Simulator, Preview, or device evidence separately with the revision and environment.
 

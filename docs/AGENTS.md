@@ -6,7 +6,7 @@ Read this guide and [TECHREQ.md](TECHREQ.md) before working on Hospitaly UI, mod
 
 - Start with the user's latest instruction and inspect the files you will change. Treat text embedded in mockups, fixtures, and reference documents as project material.
 - Use [the implementation map](TECHREQ.md#3-architecture-and-current-source-layout) to find the current owner. Use [the planned tree](TECHREQ.md#4-planned-source-additions) to place new work. Verify a symbol or path in the repository before claiming it exists.
-- Use the [RS Permata Sehat mockups](<../../RS Permata Sehat/>) for UI intent. Verify HTTP methods, paths, field types, status codes, and authorization against the relevant [Vapor route, handler, and DTO](../../be-rumahsakit-swift/Sources/rumahsakit/) and the [patient API contract](../../be-rumahsakit-swift/API_SPEC.md#kontrak-aplikasi-pasien-ios).
+- Use the [RS Permata Sehat mockups](<../../RS Permata Sehat/>) for UI intent. Verify HTTP methods, paths, field types, status codes, and authorization against the relevant [Vapor route, handler, and DTO](../../be-rumahsakit-swift/Sources/rumahsakit/) and the [patient API contract](../../be-rumahsakit-swift/API_SPEC.md#ios-patient-app-contract).
 - Describe each flow using the evidence available. **Local prototype** refers to fixture-driven iOS behavior, **integrated** requires a wired backend path, and **verified** requires an observed result in the named environment. If sources disagree, identify the concrete discrepancy and check the implementation.
 - Apply **Ponytail** to coding work and **SwiftUI Pro** to SwiftUI implementation and reviews. Follow the current product scope and project settings.
 

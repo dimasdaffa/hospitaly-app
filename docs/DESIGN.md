@@ -1,6 +1,6 @@
 # Hospitaly design direction
 
-**Patient screens · 27 November 2026**
+**Patient screens · 2 January 2027**
 
 The visual reference brings the next step into focus with a colored header, a prominent care card, a search field across the transition to the page, and compact service shortcuts. Hospitaly uses that hierarchy with its crimson brand, glass surfaces, and the patient flows already connected to Vapor.
 
@@ -29,7 +29,7 @@ Full-width crimson headers extend their background into the exposed area when th
 
 1. The crimson header extends behind the status bar and Dynamic Island. The greeting, notification inbox, and Help Center controls sit below the top safe area.
 2. The next-appointment card shows the actual doctor, status, clinic date and time, and one tap target that opens Appointment Details. The page includes loading, empty, and recoverable error states.
-3. The search field overlaps the header edge and sends the entered doctor or specialty query to the existing directory.
+3. The search field overlaps the header edge and sends the entered doctor or specialty query to the existing directory. A compact Care Assistant glass prompt strip sits directly beneath it for one-tap access to AI triage, clinic FAQ, and booking/cancellation drafts.
 4. Care shortcuts open Appointments, Health Tracker, Medical Records, and Documents & BPJS. Icons and the first line of each label align at the top of the grid row. Labels can wrap, and the grid uses two columns at accessibility text sizes.
 5. Today’s Care Plan shows doses from Vapor in a horizontally scrolling row with light panels. The row leaves space around card shadows and keeps the first card aligned with the section title. Mark as Taken shows progress until Vapor confirms it.
 
@@ -40,7 +40,7 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 - The rose background extends behind the system navigation bar. The doctor’s name and specialty sit to the left of the portrait, with a glass surface underneath for experience, patient count, and rating. Unavailable portraits remain grayscale, and missing photos use the shared placeholder.
 - The Appointment tab opens first. Its compact date cards and time pills use crimson for the active choice. The bottom bar shows the selected time and consultation fee, and Continue to Reason opens the existing booking form after an available time is selected.
 - Schedule displays the doctor’s weekly practice hours. Appointment also shows those hours when there are no bookable slots in the next 14 clinic days.
-- About holds the biography and practice address. Profile details, practice hours, and availability continue to use the existing Vapor endpoints.
+- About holds the biography and practice address. Profile details, practice hours, and availability continue to use the existing Vapor endpoints. A direct **Message Doctor** action opens the conversation thread using `Doctor.userId`.
 
 ## Appointment management
 
@@ -66,11 +66,12 @@ The reference’s queue number, estimated turn, QR check-in, pharmacy queue, and
 
 - Our Specialists uses the system large navigation title and a My Appointments toolbar action. A glass search field sits above the specialty chips and result count. Every doctor card uses one disclosure chevron and opens Doctor Details, where patients can choose an available slot. Availability is shown below a divider, and the favorite button works independently of card navigation.
 - Documents and BPJS places the upload action first and groups insurance and recent files into readable rows with download and management actions. Upload and Edit Document show the file in a crimson picker, metadata in a glass form section, and categories in an adaptive grid. History uses separate glass groups for active and deleted files.
-- Messages uses the system large navigation title, a New Message toolbar action, and system search. Inset inbox cards have a disclosure chevron and crimson unread badges. Conversation threads use light incoming bubbles and crimson outgoing bubbles.
+- Messages uses the system large navigation title, a New Message toolbar action, system search, pull-to-refresh feedback, and a pinned **Care Assistant** row at the top of the inbox. Inset inbox cards have a disclosure chevron and crimson unread badges. Conversation threads use light incoming bubbles, crimson outgoing bubbles, and a floating glass scroll-to-bottom button (`↓`) when scrolled up.
+- Care Assistant uses the rose canvas with an emergency ER/119 banner, hydrated specialist cards, `Booking Draft • Cash at Hospital` cards, `Cancellation Request` cards (with admin-review notice), citation pills, a `"New Chat"` toolbar button, and the shared floating scroll-to-bottom button (`↓`).
 - New Message uses an inline system title, Cancel, and system search. Search matches doctor names and specialties. Selecting a doctor opens a conversation with their linked account.
 - Profile uses the system large navigation title. The patient's identity and editable portrait appear in a panel below it. Account settings share one glass panel. Photo editing and password settings use crimson focal panels, and notification preferences use a glass settings card.
 - Help Center groups bundled English FAQs into expandable sections by patient task. The answers are available offline.
-- Sign In and Sign Up pair a centered Hospitaly icon and the dashboard’s full-width crimson header with an overlapping glass form. The footer switches between forms. Sign Up keeps field labels visible while typing, and confirmed registration returns to Sign In with the email and password filled in.
+- Sign In and Sign Up pair a centered Hospitaly icon and the dashboard’s full-width crimson header with an overlapping glass form, show/hide password eye toggles (`PasswordField`), and a native Sign in with Apple section. The footer switches between forms. Sign Up keeps field labels visible while typing, and confirmed registration returns to Sign In with the email and password filled in. Optional cold-launch biometric unlock (`BiometricLockView`) and post-login opt-in (`BiometricOptInSheet`) stay default OFF.
 
 ## Main navigation
 
