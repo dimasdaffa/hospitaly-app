@@ -10,9 +10,11 @@ import Foundation
 struct AssistantTriageRequest: Encodable, Sendable {
     let message: String
     let conversationId: String?
+    let history: [AssistantChatTurn]
 
     enum CodingKeys: String, CodingKey {
         case message
         case conversationId = "conversation_id"
+        case history
     }
 }

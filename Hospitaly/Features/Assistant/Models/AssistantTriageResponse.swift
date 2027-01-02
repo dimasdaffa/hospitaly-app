@@ -12,6 +12,8 @@ struct AssistantTriageResponse: Decodable, Sendable {
     let intent: String
     let triageLevel: AssistantTriageLevel
     let recommendedDoctors: [AssistantRecommendedDoctor]
+    let bookingDraft: AssistantBookingDraft?
+    let cancellationDraft: AssistantCancellationDraft?
     let citations: [String]
     let needsHuman: Bool
     let disclaimer: String?
@@ -21,6 +23,8 @@ struct AssistantTriageResponse: Decodable, Sendable {
         case intent
         case triageLevel = "triage_level"
         case recommendedDoctors = "recommended_doctors"
+        case bookingDraft = "booking_draft"
+        case cancellationDraft = "cancellation_draft"
         case citations
         case needsHuman = "needs_human"
         case disclaimer
@@ -33,6 +37,8 @@ struct AssistantTriageResponse: Decodable, Sendable {
             text: reply,
             triageLevel: triageLevel,
             recommendedDoctors: recommendedDoctors,
+            bookingDraft: bookingDraft,
+            cancellationDraft: cancellationDraft,
             citations: citations,
             needsHuman: needsHuman,
             disclaimer: disclaimer ?? AssistantMessage.standardDisclaimer

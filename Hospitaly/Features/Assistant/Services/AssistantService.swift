@@ -14,8 +14,12 @@ struct AssistantService: Sendable {
         self.client = client
     }
 
-    func triage(message: String, conversationID: String, token: String) async throws -> AssistantMessage {
-        let request = AssistantTriageRequest(message: message, conversationId: conversationID)
+    func triage(
+        message: String, conversationID: String, history: [AssistantChatTurn], token: String
+    ) async throws -> AssistantMessage {
+        let request = AssistantTriageRequest(
+            message: message, conversationId: conversationID, history: history
+        )
         let response: AssistantTriageResponse = try await client.post(
             "api/ai/triage",
             body: request,

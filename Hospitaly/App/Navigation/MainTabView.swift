@@ -124,7 +124,12 @@ struct MainTabView: View {
                 }
                 .navigationDestination(for: AssistantRoute.self) { _ in
                     if let assistantActions {
-                        AssistantChatView(viewModel: assistant, actions: assistantActions, onSelectDoctor: openFollowUp)
+                        AssistantChatView(
+                            viewModel: assistant,
+                            actions: assistantActions,
+                            onSelectDoctor: openFollowUp,
+                            onOpenAppointments: openAppointmentsFromAssistant
+                        )
                     }
                 }
             }
@@ -223,6 +228,13 @@ struct MainTabView: View {
 
     private func openAppointments(presenting presentation: AppointmentPresentation? = nil) {
         homePath.append(HomeRoute.appointments(presentation))
+    }
+
+    private func openAppointmentsFromAssistant() {
+        var next = NavigationPath()
+        next.append(HomeRoute.appointments(nil))
+        homePath = next
+        selection = .home
     }
 
     private func openNotificationAppointment() {

@@ -13,6 +13,9 @@ struct AssistantMessage: Identifiable, Hashable, Sendable {
     let text: String
     var triageLevel: AssistantTriageLevel = .info
     var recommendedDoctors: [AssistantRecommendedDoctor] = []
+    var bookingDraft: AssistantBookingDraft? = nil
+    var cancellationDraft: AssistantCancellationDraft? = nil
+    var draftStatus: AssistantDraftStatus = .pending
     var citations: [String] = []
     var needsHuman: Bool = false
     var disclaimer: String? = nil
@@ -24,10 +27,40 @@ struct AssistantMessage: Identifiable, Hashable, Sendable {
     static let welcome = AssistantMessage(
         id: UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-000000000001")!,
         isFromPatient: false,
-        text: "Hello! I'm the RS Permata Sehat Care Assistant. Share mild symptoms to find the right specialist, or ask about BPJS, clinic hours, and appointments.",
+        text: "Hello! I'm the RS Permata Sehat Care Assistant. Describe mild symptoms to find a specialist, book or cancel an appointment (Cash at Hospital), or ask about BPJS and clinic hours.",
         triageLevel: .info,
         disclaimer: standardDisclaimer
     )
+
+    static let sampleDraftConversation: [AssistantMessage] = [
+        .welcome,
+        AssistantMessage(
+            id: UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-000000000010")!,
+            isFromPatient: true,
+            text: "Book Dr. Aris tomorrow at 09:00 for mild palpitations."
+        ),
+        AssistantMessage(
+            id: UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-000000000011")!,
+            isFromPatient: false,
+            text: "Your booking draft is ready. Please review the details and tap Confirm & Book (Cash) to submit.",
+            triageLevel: .routine,
+            bookingDraft: .sample,
+            disclaimer: standardDisclaimer
+        ),
+        AssistantMessage(
+            id: UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-000000000012")!,
+            isFromPatient: true,
+            text: "Actually I need to cancel REF-33333333 due to a meeting conflict."
+        ),
+        AssistantMessage(
+            id: UUID(uuidString: "AAAAAAAA-AAAA-4AAA-8AAA-000000000013")!,
+            isFromPatient: false,
+            text: "I've prepared a cancellation request draft below. Tap Confirm Cancellation to send it for admin review.",
+            triageLevel: .info,
+            cancellationDraft: .sample,
+            disclaimer: standardDisclaimer
+        )
+    ]
 
     static let sampleTriageConversation: [AssistantMessage] = [
         .welcome,

@@ -42,13 +42,35 @@ enum AssistantMockResponder {
             )
         }
 
-        if lowered.contains("reschedule") || lowered.contains("cancel") {
+        if lowered.contains("reschedule") {
             return AssistantMessage(
                 id: UUID(),
                 isFromPatient: false,
-                text: "Open an eligible visit in My Appointments, tap Reschedule to choose a new slot (status returns to Pending Approval), or submit a cancellation request with a reason.",
+                text: "Open an eligible visit in My Appointments, tap Reschedule to choose a new slot (status returns to Pending Approval), or ask me here to cancel an appointment.",
                 triageLevel: .info,
                 citations: ["clinic_policy.md#reschedule-dan-pembatalan-janji-temu"],
+                disclaimer: AssistantMessage.standardDisclaimer
+            )
+        }
+
+        if lowered.contains("cancel") || lowered.contains("batal") {
+            return AssistantMessage(
+                id: UUID(),
+                isFromPatient: false,
+                text: "I've prepared a cancellation request draft for your upcoming visit. Review the details and tap Confirm Cancellation to send it for admin review.",
+                triageLevel: .info,
+                cancellationDraft: .sample,
+                disclaimer: AssistantMessage.standardDisclaimer
+            )
+        }
+
+        if lowered.contains("book") || lowered.contains("daftar") || lowered.contains("janji") {
+            return AssistantMessage(
+                id: UUID(),
+                isFromPatient: false,
+                text: "Your booking draft is ready (Cash at Hospital). Review the schedule and fee below, then tap Confirm & Book (Cash) to submit.",
+                triageLevel: .routine,
+                bookingDraft: .sample,
                 disclaimer: AssistantMessage.standardDisclaimer
             )
         }

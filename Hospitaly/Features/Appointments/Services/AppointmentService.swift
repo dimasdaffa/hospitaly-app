@@ -43,11 +43,19 @@ struct AppointmentService {
     }
 
     func cancel(_ appointment: Appointment, request: CancellationRequest, token: String) async throws -> Appointment {
-        let response: AppointmentResponse = try await client.post(
-            "api/appointments/\(appointment.id.uuidString)/cancellation-requests", body: request, token: token
+        try await cancel(
+            appointmentID: appointment.id, request: request, fallbackDoctor: appointment.doctor, token: token
         )
-        guard response.id == appointment.id else { throw APIError.invalidPayload }
-        return try self.appointment(from: response, fallbackDoctor: appointment.doctor)
+    }
+
+    func cancel(
+        appointmentID: UUID, request: CancellationRequest, fallbackDoctor: Doctor? = nil, token: String
+    ) async throws -> Appointment {
+        let response: AppointmentResponse = try await client.post(
+            "api/appointments/\(appointmentID.uuidString)/cancellation-requests", body: request, token: token
+        )
+        guard response.id == appointmentID else { throw APIError.invalidPayload }
+        return try appointment(from: response, fallbackDoctor: fallbackDoctor)
     }
 
     private func appointment(from response: AppointmentResponse, fallbackDoctor: Doctor? = nil) throws -> Appointment {

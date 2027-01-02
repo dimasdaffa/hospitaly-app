@@ -225,14 +225,37 @@ struct RootView: View {
 
     private var assistantActions: AssistantActions {
         AssistantActions(
-            send: { message, conversationID in
+            send: { message, conversationID, history in
                 try await session.withPatientToken {
                     try await assistantService.triage(
-                        message: message, conversationID: conversationID, token: $0
+                        message: message, conversationID: conversationID, history: history, token: $0
                     )
                 }
             },
-            displayDoctor: { assistantService.displayDoctor($0) }
+            displayDoctor: { assistantService.displayDoctor($0) },
+            confirmBooking: { draft in
+                let request = BookingRequest(
+                    doctorId: draft.doctor.id,
+                    date: draft.date,
+                    time: draft.time,
+                    reason: draft.reason,
+                    complaints: draft.complaints,
+                    idempotencyKey: UUID(uuidString: draft.idempotencyKey) ?? UUID()
+                )
+                let doctor = assistantService.displayDoctor(draft.doctor)
+                return try await session.withPatientToken {
+                    try await appointmentService.book(request, doctor: doctor, token: $0)
+                }
+            },
+            confirmCancellation: { draft in
+                guard let appointmentID = UUID(uuidString: draft.appointmentId) else {
+                    throw APIError.invalidPayload
+                }
+                let request = CancellationRequest(reason: draft.reason, note: draft.note)
+                return try await session.withPatientToken {
+                    try await appointmentService.cancel(appointmentID: appointmentID, request: request, token: $0)
+                }
+            }
         )
     }
 

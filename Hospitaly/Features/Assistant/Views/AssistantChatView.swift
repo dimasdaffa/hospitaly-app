@@ -13,15 +13,18 @@ struct AssistantChatView: View {
     let viewModel: AssistantViewModel
     let actions: AssistantActions
     let onSelectDoctor: (Doctor) -> Void
+    var onOpenAppointments: (() -> Void)? = nil
 
     init(
         viewModel: AssistantViewModel,
         actions: AssistantActions = .preview,
-        onSelectDoctor: @escaping (Doctor) -> Void
+        onSelectDoctor: @escaping (Doctor) -> Void,
+        onOpenAppointments: (() -> Void)? = nil
     ) {
         self.viewModel = viewModel
         self.actions = actions
         self.onSelectDoctor = onSelectDoctor
+        self.onOpenAppointments = onOpenAppointments
     }
 
     var body: some View {
@@ -135,6 +138,28 @@ struct AssistantChatView: View {
                     AssistantDoctorCardView(doctor: doctor) { recommended in
                         onSelectDoctor(actions.displayDoctor(recommended))
                     }
+                }
+
+                if let draft = message.bookingDraft {
+                    AssistantBookingDraftCardView(
+                        draft: draft,
+                        status: message.draftStatus,
+                        onConfirm: {
+                            Task { await viewModel.confirmBooking(for: message.id, using: actions) }
+                        },
+                        onOpenAppointments: onOpenAppointments
+                    )
+                }
+
+                if let draft = message.cancellationDraft {
+                    AssistantCancellationDraftCardView(
+                        draft: draft,
+                        status: message.draftStatus,
+                        onConfirm: {
+                            Task { await viewModel.confirmCancellation(for: message.id, using: actions) }
+                        },
+                        onOpenAppointments: onOpenAppointments
+                    )
                 }
 
                 if !message.citations.isEmpty {
@@ -271,6 +296,17 @@ struct AssistantChatView: View {
         AssistantChatView(
             viewModel: AssistantViewModel(messages: AssistantMessage.sampleTriageConversation),
             onSelectDoctor: { _ in }
+        )
+    }
+    .tint(Color.themePrimary)
+}
+
+#Preview("Booking & Cancellation Drafts") {
+    NavigationStack {
+        AssistantChatView(
+            viewModel: AssistantViewModel(messages: AssistantMessage.sampleDraftConversation),
+            onSelectDoctor: { _ in },
+            onOpenAppointments: {}
         )
     }
     .tint(Color.themePrimary)
