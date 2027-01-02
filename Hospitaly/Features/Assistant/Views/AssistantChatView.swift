@@ -9,6 +9,8 @@ import SwiftUI
 
 struct AssistantChatView: View {
     @FocusState private var isComposerFocused: Bool
+    @State private var showsScrollToBottom = false
+    private let bottomAnchorID = "assistant-bottom"
 
     let viewModel: AssistantViewModel
     let actions: AssistantActions
@@ -46,6 +48,10 @@ struct AssistantChatView: View {
                             .padding(.vertical, 4)
                             .id("thinking")
                     }
+
+                    Color.clear
+                        .frame(height: 1)
+                        .id(bottomAnchorID)
                 }
                 .frame(maxWidth: 540)
                 .padding(16)
@@ -53,17 +59,37 @@ struct AssistantChatView: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .background { Theme.roseCanvas.ignoresSafeArea() }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                let distanceFromBottom = geometry.contentSize.height - geometry.visibleRect.maxY
+                return geometry.contentSize.height > geometry.visibleRect.height && distanceFromBottom > 120
+            } action: { _, shouldShow in
+                guard showsScrollToBottom != shouldShow else { return }
+                withAnimation(.snappy(duration: 0.22)) {
+                    showsScrollToBottom = shouldShow
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if showsScrollToBottom {
+                    ScrollToBottomButton {
+                        withAnimation(.snappy) {
+                            reader.scrollTo(bottomAnchorID, anchor: .bottom)
+                        }
+                    }
+                    .padding(.bottom, 10)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
+            }
             .onChange(of: viewModel.messages.last?.id, initial: true) { _, id in
-                if let id {
+                if id != nil {
                     withAnimation(.snappy) {
-                        reader.scrollTo(id, anchor: .bottom)
+                        reader.scrollTo(bottomAnchorID, anchor: .bottom)
                     }
                 }
             }
             .onChange(of: viewModel.isThinking) { _, thinking in
                 if thinking {
                     withAnimation(.snappy) {
-                        reader.scrollTo("thinking", anchor: .bottom)
+                        reader.scrollTo(bottomAnchorID, anchor: .bottom)
                     }
                 }
             }
