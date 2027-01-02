@@ -26,6 +26,7 @@ struct InboxView: View {
     let actions: MessageActions
     let loadDoctors: @MainActor () async throws -> [Doctor]
     let onOpenPeer: (MessagePeer) -> Void
+    var onOpenAssistant: (() -> Void)? = nil
 
     var body: some View {
         @Bindable var model = model
@@ -88,6 +89,10 @@ struct InboxView: View {
         let rows = searching ? (hasCurrentResults ? model.searchResults : []) : model.conversations
         let phase = searching && !hasCurrentResults
             ? .loading : (searching ? model.searchPhase : model.phase)
+
+        if !searching, let onOpenAssistant {
+            AssistantInboxRowView(action: onOpenAssistant)
+        }
 
         if isPullRefreshing && phase != .loading {
             LoadingStateView(searching ? "Searching…" : "Refreshing messages…")
@@ -183,7 +188,7 @@ struct InboxView: View {
     NavigationStack {
         InboxView(
             showsCompose: $showsCompose, model: InboxViewModel(), patientID: MessagePeer.samplePatientID, isActive: true,
-            actions: .preview, loadDoctors: { [.messageSample] }, onOpenPeer: { _ in }
+            actions: .preview, loadDoctors: { [.messageSample] }, onOpenPeer: { _ in }, onOpenAssistant: {}
         )
     }
     .tint(Color.themePrimary)

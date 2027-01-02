@@ -17,7 +17,7 @@ struct MainTabView: View {
     @State private var selection: MainTab = .home
     @State private var doctorPath: [DoctorRoute] = []
     @State private var doctorSearchRequest: DoctorListView.SearchRequest?
-    @State private var chatPath: [MessagePeer] = []
+    @State private var chatPath = NavigationPath()
     @State private var isComposePresented = false
     @State private var profilePath: [ProfileView.Route] = []
     @State private var homePath = NavigationPath()
@@ -26,6 +26,7 @@ struct MainTabView: View {
     @State private var notificationAppointmentID: UUID?
     @State private var notifications = NotificationsViewModel()
     @State private var inbox = InboxViewModel()
+    @State private var assistant = AssistantViewModel()
 
     let profile: UserProfile
     let onSignOut: @MainActor () throws -> Void
@@ -42,6 +43,7 @@ struct MainTabView: View {
     var healthTrackerActions: HealthTrackerActions? = nil
     var medicalRecordsActions: MedicalRecordsActions? = nil
     var messageActions: MessageActions? = nil
+    var assistantActions: AssistantActions? = nil
     var documentsActions: DocumentsActions? = nil
     var profileSettings: ProfileSettingsActions? = nil
     var profileAvatarURL: URL? = nil
@@ -111,13 +113,24 @@ struct MainTabView: View {
             NavigationStack(path: $chatPath) {
                 InboxView(
                     showsCompose: $isComposePresented, model: inbox, patientID: profile.id, isActive: selection == .chat && chatPath.isEmpty,
-                    actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread
+                    actions: messageActions, loadDoctors: loadDoctors, onOpenPeer: openThread,
+                    onOpenAssistant: openAssistantAction
                 )
                 .navigationDestination(for: MessagePeer.self) { peer in
                     ConversationView(
                         peer: peer, patientID: profile.id, actions: messageActions,
                         onInboxChanged: { await refreshInbox(force: true) }
                     )
+                }
+                .navigationDestination(for: AssistantRoute.self) { _ in
+                    if let assistantActions {
+                        AssistantChatView(
+                            viewModel: assistant,
+                            actions: assistantActions,
+                            onSelectDoctor: openFollowUp,
+                            onOpenAppointments: openAppointmentsFromAssistant
+                        )
+                    }
                 }
             }
         } else {
@@ -165,6 +178,7 @@ struct MainTabView: View {
             onSeeAll: { openAppointments() },
             onOpenAppointment: { openAppointments(presenting: $0) },
             onOpenNotifications: canOpenNotifications ? { isNotificationsPresented = true } : nil,
+            onOpenAssistant: openAssistantAction,
             shortcuts: homeShortcuts,
             carePlanActions: carePlanActions
         )
@@ -216,6 +230,13 @@ struct MainTabView: View {
         homePath.append(HomeRoute.appointments(presentation))
     }
 
+    private func openAppointmentsFromAssistant() {
+        var next = NavigationPath()
+        next.append(HomeRoute.appointments(nil))
+        homePath = next
+        selection = .home
+    }
+
     private func openNotificationAppointment() {
         guard let appointmentID = notificationAppointmentID else { return }
         homePath.append(HomeRoute.appointments(nil, appointmentID: appointmentID))
@@ -234,10 +255,25 @@ struct MainTabView: View {
         }
     }
 
+    private var openAssistantAction: (() -> Void)? {
+        guard assistantActions != nil else { return nil }
+        return { openAssistant() }
+    }
+
     private func openThread(_ peer: MessagePeer) {
         guard peer.id != profile.id else { return }
         inbox.query = ""
-        chatPath = [peer]
+        var next = NavigationPath()
+        next.append(peer)
+        chatPath = next
+        selection = .chat
+    }
+
+    private func openAssistant() {
+        inbox.query = ""
+        var next = NavigationPath()
+        next.append(AssistantRoute.chat)
+        chatPath = next
         selection = .chat
     }
 
@@ -266,6 +302,7 @@ struct MainTabView: View {
         healthTrackerActions: .preview,
         medicalRecordsActions: .preview,
         messageActions: .preview,
+        assistantActions: .preview,
         documentsActions: .preview,
         profileSettings: .preview
     )

@@ -5,6 +5,7 @@
 //  Created by DIMAS DAFFA ERNANDA on 23/11/26.
 //
 
+import AuthenticationServices
 import Foundation
 import Observation
 
@@ -36,10 +37,16 @@ final class SessionStore {
     private let profileService: ProfileService
     private let tokenStore: TokenStore
     private let biometricAuthenticator: BiometricAuthenticator
+    private let appleCoordinator: AppleSignInCoordinator
     private let defaults: UserDefaults
 
     var availableBiometric: BiometricKind? {
         biometricAuthenticator.availableBiometric()
+    }
+
+    var supportsPasswordChange: Bool {
+        guard case .signedIn(let profile) = phase else { return true }
+        return profile.supportsPasswordChange ?? true
     }
 
     private var biometricLockKey: String {
@@ -51,6 +58,7 @@ final class SessionStore {
         profileService: ProfileService,
         tokenStore: TokenStore,
         biometricAuthenticator: BiometricAuthenticator = .live,
+        appleCoordinator: AppleSignInCoordinator = .live,
         defaults: UserDefaults = .standard,
         phase: Phase = .restoring
     ) {
@@ -58,6 +66,7 @@ final class SessionStore {
         self.profileService = profileService
         self.tokenStore = tokenStore
         self.biometricAuthenticator = biometricAuthenticator
+        self.appleCoordinator = appleCoordinator
         self.defaults = defaults
         self.phase = phase
         self.isBiometricLockEnabled = defaults.bool(forKey: "hospitaly.biometricLock.\(tokenStore.account)")
@@ -100,6 +109,11 @@ final class SessionStore {
                 return
             }
 
+            if await isAppleCredentialRevoked() {
+                discardSavedSession()
+                return
+            }
+
             let profile = try await patientProfile(token: token)
             try Task.checkCancellation()
             try? tokenStore.saveProfile(profile)
@@ -137,17 +151,46 @@ final class SessionStore {
 
         let profile = try await patientProfile(token: token)
         try Task.checkCancellation()
-        try tokenStore.save(token)
-        try? tokenStore.saveProfile(profile)
-        activeToken = token
-        biometricSettingsError = nil
-        phase = .signedIn(profile)
+        try completeSignIn(token: token, profile: profile)
+    }
 
-        if let biometric = availableBiometric,
-           !isBiometricLockEnabled,
-           !defaults.bool(forKey: biometricPromptKey(for: profile.id)) {
-            biometricOptInError = nil
-            pendingBiometricOptIn = biometric
+    func signInWithApple(credential: ASAuthorizationAppleIDCredential, rawNonce: String) async throws {
+        guard phase == .signedOut, !isSigningIn, !isRegistering else { throw SessionError.signInUnavailable }
+        isSigningIn = true
+        defer { isSigningIn = false }
+
+        guard let tokenData = credential.identityToken,
+              let identityToken = String(data: tokenData, encoding: .utf8),
+              !identityToken.isEmpty else {
+            throw APIError.invalidPayload
+        }
+
+        let formattedName = credential.fullName.map {
+            PersonNameComponentsFormatter().string(from: $0).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        let fullName = formattedName?.isEmpty == false ? formattedName : nil
+
+        let token = try await authService.signInWithApple(
+            AppleSignInRequest(
+                identityToken: identityToken,
+                nonce: rawNonce,
+                fullName: fullName,
+                email: credential.email
+            )
+        )
+        let profile = try await patientProfile(token: token)
+        try Task.checkCancellation()
+        try? tokenStore.saveAppleUserID(credential.user)
+        try completeSignIn(token: token, profile: profile)
+    }
+
+    func handleAppleCredentialRevoked() {
+        guard tokenStore.readAppleUserID() != nil else { return }
+        switch phase {
+        case .signedIn, .locked:
+            discardSavedSession()
+        case .restoring, .signedOut, .restoreFailed:
+            break
         }
     }
 
@@ -335,6 +378,11 @@ final class SessionStore {
                 return
             }
 
+            if await isAppleCredentialRevoked() {
+                discardSavedSession()
+                return
+            }
+
             let profile = try await patientProfile(token: token)
             try Task.checkCancellation()
             guard case .locked = phase else { return }
@@ -373,6 +421,13 @@ final class SessionStore {
     }
 
     private func revalidateSession(token: String, expectedUserID: UUID) async {
+        if await isAppleCredentialRevoked() {
+            if !Task.isCancelled, activeToken == token {
+                discardSavedSession()
+            }
+            return
+        }
+
         do {
             let fresh = try await patientProfile(token: token)
             guard !Task.isCancelled, activeToken == token else { return }
@@ -393,6 +448,26 @@ final class SessionStore {
         } catch {
             return
         }
+    }
+
+    private func completeSignIn(token: String, profile: UserProfile) throws {
+        try tokenStore.save(token)
+        try? tokenStore.saveProfile(profile)
+        activeToken = token
+        biometricSettingsError = nil
+        phase = .signedIn(profile)
+
+        if let biometric = availableBiometric,
+           !isBiometricLockEnabled,
+           !defaults.bool(forKey: biometricPromptKey(for: profile.id)) {
+            biometricOptInError = nil
+            pendingBiometricOptIn = biometric
+        }
+    }
+
+    private func isAppleCredentialRevoked() async -> Bool {
+        guard let appleUserID = tokenStore.readAppleUserID() else { return false }
+        return await appleCoordinator.credentialState(appleUserID) == .revoked
     }
 
     private func patientProfile(token: String) async throws -> UserProfile {

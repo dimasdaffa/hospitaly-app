@@ -5,6 +5,7 @@
 //  Created by DIMAS DAFFA ERNANDA on 23/11/26.
 //
 
+import AuthenticationServices
 import Foundation
 import SwiftUI
 
@@ -19,6 +20,7 @@ struct RootView: View {
     let healthService: HealthService
     let medicalRecordsService: MedicalRecordsService
     let messageService: MessageService
+    let assistantService: AssistantService
     let documentService: DocumentService
 
     var body: some View {
@@ -40,7 +42,8 @@ struct RootView: View {
                 LoginView(
                     onSignIn: session.signIn,
                     onCheckConnection: session.checkConnection,
-                    onRegister: session.register
+                    onRegister: session.register,
+                    onSignInWithApple: session.signInWithApple
                 )
             case .signedIn(let profile):
                 MainTabView(
@@ -56,6 +59,7 @@ struct RootView: View {
                     healthTrackerActions: HealthTrackerActions(load: loadHealthReadings, save: saveHealthReading),
                     medicalRecordsActions: medicalRecordsActions,
                     messageActions: messageActions,
+                    assistantActions: assistantActions,
                     documentsActions: documentsActions,
                     profileSettings: profileSettings,
                     profileAvatarURL: session.profileAvatarURL(profile)
@@ -74,6 +78,9 @@ struct RootView: View {
                 onEnable: enableBiometricOptIn,
                 onNotNow: session.dismissBiometricOptIn
             )
+        }
+        .onReceive(NotificationCenter.default.publisher(for: ASAuthorizationAppleIDProvider.credentialRevokedNotification)) { _ in
+            session.handleAppleCredentialRevoked()
         }
         .task {
             if session.phase == .restoring {
@@ -216,6 +223,42 @@ struct RootView: View {
         )
     }
 
+    private var assistantActions: AssistantActions {
+        AssistantActions(
+            send: { message, conversationID, history in
+                try await session.withPatientToken {
+                    try await assistantService.triage(
+                        message: message, conversationID: conversationID, history: history, token: $0
+                    )
+                }
+            },
+            displayDoctor: { assistantService.displayDoctor($0) },
+            confirmBooking: { draft in
+                let request = BookingRequest(
+                    doctorId: draft.doctor.id,
+                    date: draft.date,
+                    time: draft.time,
+                    reason: draft.reason,
+                    complaints: draft.complaints,
+                    idempotencyKey: UUID(uuidString: draft.idempotencyKey) ?? UUID()
+                )
+                let doctor = assistantService.displayDoctor(draft.doctor)
+                return try await session.withPatientToken {
+                    try await appointmentService.book(request, doctor: doctor, token: $0)
+                }
+            },
+            confirmCancellation: { draft in
+                guard let appointmentID = UUID(uuidString: draft.appointmentId) else {
+                    throw APIError.invalidPayload
+                }
+                let request = CancellationRequest(reason: draft.reason, note: draft.note)
+                return try await session.withPatientToken {
+                    try await appointmentService.cancel(appointmentID: appointmentID, request: request, token: $0)
+                }
+            }
+        )
+    }
+
     private var documentsActions: DocumentsActions {
         DocumentsActions(
             load: {
@@ -253,7 +296,8 @@ struct RootView: View {
             availableBiometric: session.availableBiometric,
             isBiometricLockEnabled: session.isBiometricLockEnabled,
             biometricErrorMessage: session.biometricSettingsError,
-            setBiometricLock: session.setBiometricLock
+            setBiometricLock: session.setBiometricLock,
+            supportsPasswordChange: session.supportsPasswordChange
         )
     }
 
@@ -288,11 +332,13 @@ struct RootView: View {
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
         biometricAuthenticator: .unavailable,
+        appleCoordinator: .preview,
         phase: .signedOut
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
        medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       assistantService: AssistantService(client: client),
        documentService: DocumentService(client: client))
 }
 
@@ -303,11 +349,13 @@ struct RootView: View {
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
         biometricAuthenticator: .unavailable,
+        appleCoordinator: .preview,
         phase: .locked(.faceID, errorMessage: nil)
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
        medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       assistantService: AssistantService(client: client),
        documentService: DocumentService(client: client))
 }
 
@@ -318,10 +366,12 @@ struct RootView: View {
         profileService: ProfileService(client: client),
         tokenStore: TokenStore(account: "preview"),
         biometricAuthenticator: .unavailable,
+        appleCoordinator: .preview,
         phase: .restoreFailed("Could not reach the server. Check your connection and try again.")
     ), doctorService: DoctorService(client: client),
        appointmentService: AppointmentService(client: client), notificationService: NotificationService(client: client),
        carePlanService: CarePlanService(client: client), healthService: HealthService(client: client),
        medicalRecordsService: MedicalRecordsService(client: client), messageService: MessageService(client: client),
+       assistantService: AssistantService(client: client),
        documentService: DocumentService(client: client))
 }

@@ -23,6 +23,7 @@ struct UserProfile: Codable, Equatable, Identifiable {
     var emergencyContact: String? = nil
     var emergencyPhone: String? = nil
     var avatarURL: String? = nil
+    var supportsPasswordChange: Bool? = nil
 }
 
 extension UserProfile {

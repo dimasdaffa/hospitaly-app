@@ -16,6 +16,7 @@ struct HospitalyApp: App {
             appointmentService: AppointmentService, notificationService: NotificationService,
             carePlanService: CarePlanService, healthService: HealthService,
             medicalRecordsService: MedicalRecordsService, messageService: MessageService,
+            assistantService: AssistantService,
             documentService: DocumentService
         ),
         Error
@@ -30,7 +31,8 @@ struct HospitalyApp: App {
         return (
             session, DoctorService(client: client), AppointmentService(client: client),
             NotificationService(client: client), CarePlanService(client: client), HealthService(client: client),
-            MedicalRecordsService(client: client), MessageService(client: client), DocumentService(client: client)
+            MedicalRecordsService(client: client), MessageService(client: client),
+            AssistantService(client: client), DocumentService(client: client)
         )
     }
 
@@ -48,6 +50,7 @@ struct HospitalyApp: App {
                         healthService: dependencies.healthService,
                         medicalRecordsService: dependencies.medicalRecordsService,
                         messageService: dependencies.messageService,
+                        assistantService: dependencies.assistantService,
                         documentService: dependencies.documentService
                     )
                 case .failure(let error):

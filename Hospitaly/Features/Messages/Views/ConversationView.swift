@@ -10,6 +10,8 @@ import SwiftUI
 struct ConversationView: View {
     @FocusState private var isComposerFocused: Bool
     @State private var model: ConversationViewModel
+    @State private var showsScrollToBottom = false
+    private let bottomAnchorID = "conversation-bottom"
 
     let actions: MessageActions
     let onInboxChanged: @MainActor () async -> Void
@@ -50,6 +52,9 @@ struct ConversationView: View {
                                 bubble(message)
                                     .id(message.id)
                             }
+                            Color.clear
+                                .frame(height: 1)
+                                .id(bottomAnchorID)
                         }
 
                         if let error = model.readError {
@@ -64,6 +69,26 @@ struct ConversationView: View {
             .scrollDismissesKeyboard(.interactively)
             .pullToRefresh(isEnabled: !model.isLoading && !model.isSending && !model.isMarkingRead) {
                 await refresh()
+            }
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                let distanceFromBottom = geometry.contentSize.height - geometry.visibleRect.maxY
+                return geometry.contentSize.height > geometry.visibleRect.height && distanceFromBottom > 120
+            } action: { _, shouldShow in
+                guard showsScrollToBottom != shouldShow else { return }
+                withAnimation(.snappy(duration: 0.22)) {
+                    showsScrollToBottom = shouldShow
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if showsScrollToBottom {
+                    ScrollToBottomButton {
+                        withAnimation(.snappy) {
+                            reader.scrollTo(bottomAnchorID, anchor: .bottom)
+                        }
+                    }
+                    .padding(.bottom, 10)
+                    .transition(.scale(scale: 0.85).combined(with: .opacity))
+                }
             }
             .onChange(of: model.messages.last?.id, initial: true) { _, id in
                 if let id { reader.scrollTo(id, anchor: .bottom) }

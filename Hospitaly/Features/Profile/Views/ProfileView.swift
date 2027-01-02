@@ -222,6 +222,7 @@ struct ProfileView: View {
                         isBiometricEnabled: settings.isBiometricLockEnabled,
                         biometricErrorMessage: settings.biometricErrorMessage,
                         onSetBiometricLock: settings.setBiometricLock,
+                        supportsPasswordChange: settings.supportsPasswordChange,
                         changePassword: settings.changePassword
                     )
                 }

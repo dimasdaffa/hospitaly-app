@@ -24,7 +24,7 @@ struct APIClient: Sendable {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 15
-        configuration.timeoutIntervalForResource = 25
+        configuration.timeoutIntervalForResource = 60
         session = URLSession(configuration: configuration)
     }
 
@@ -64,10 +64,12 @@ struct APIClient: Sendable {
     }
 
     func post<Body: Encodable, Response: Decodable>(
-        _ path: String, body: Body, token: String? = nil, idempotencyKey: UUID? = nil
+        _ path: String, body: Body, token: String? = nil, idempotencyKey: UUID? = nil,
+        timeout: TimeInterval? = nil
     ) async throws -> Response {
         let data = try await send(
-            path, method: "POST", token: token, body: JSONEncoder().encode(body), idempotencyKey: idempotencyKey
+            path, method: "POST", token: token, body: JSONEncoder().encode(body),
+            idempotencyKey: idempotencyKey, timeout: timeout
         )
         return try decode(data)
     }
@@ -97,12 +99,17 @@ struct APIClient: Sendable {
     private func send(
         _ path: String, method: String, token: String? = nil, body: Data? = nil,
         query: [URLQueryItem] = [], idempotencyKey: UUID? = nil,
-        mediaType: String? = nil, contentType: String = "application/json"
+        mediaType: String? = nil, contentType: String = "application/json",
+        timeout: TimeInterval? = nil
     ) async throws -> Data {
         let url = baseURL.appending(path: path)
         var request = URLRequest(url: query.isEmpty ? url : url.appending(queryItems: query))
         request.httpMethod = method
         request.setValue(mediaType ?? "application/json", forHTTPHeaderField: "Accept")
+
+        if let timeout {
+            request.timeoutInterval = timeout
+        }
 
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
